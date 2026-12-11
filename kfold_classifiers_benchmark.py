@@ -40,7 +40,6 @@ RANDOM_STATE = 42
 DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
 OUTPUT_PATH = Path(__file__).with_name("kfold_results.txt")
 
-
 def _get_xy(dataset):
     """Valida e extrai (X, y), sem modificar os dados fornecidos."""
     if not isinstance(dataset, (tuple, list)) or len(dataset) != 2:
@@ -54,6 +53,127 @@ def _get_xy(dataset):
     if len(y) < 2:
         raise ValueError("O dataset precisa de pelo menos duas observações.")
     return X, y
+
+def prepare_dataset(dataset, stratified=True, k=5):
+    """
+    Prepara o dataset para o benchmark, persistindo
+    a segmentação produzida pelo K-Fold.
+
+    Retorna:
+        (X_prepared, y)
+    """
+    X, y = _get_xy(dataset)
+
+    X_prepared = pd.DataFrame(X).copy().reset_index(drop=True)
+
+    # Utiliza a mesma segmentação do benchmark anterior.
+    splits = kfold(dataset, stratified=stratified, k=k)
+
+    # Identificador único de cada observação.
+    X_prepared["source_id"] = np.arange(len(y))
+
+    # Inicialização do identificador do fold.
+    X_prepared["fold_id"] = -1
+
+    # Persiste a segmentação produzida pela biblioteca.
+    for fold_id, (_, val_idx) in enumerate(splits, start=1):
+
+        X_prepared.loc[val_idx, "fold_id"] = fold_id
+
+    return X_prepared, y.copy()
+
+
+
+def zeroout_expansion(dataset, replication_factor=2,
+                      random_state=RANDOM_STATE):
+    """
+    Expande o dataset utilizando Zero-out Noise.
+
+    Cada réplica:
+        - Preserva a classe original;
+        - Preserva source_id e fold_id;
+        - Recebe um replica_id;
+        - Tem uma feature substituída por zero.
+
+    Retorna:
+        (X_expanded, y_expanded)
+    """
+    X, y = _get_xy(dataset)
+
+    X = X.copy().reset_index(drop=True)
+
+    if not {"source_id", "fold_id"}.issubset(X.columns):
+        raise ValueError("Execute prepare_dataset() primeiro.")
+
+    if "replica_id" in X.columns:
+        raise ValueError("O dataset já passou pela expansão.")
+
+    if (
+        isinstance(replication_factor, bool)
+        or not isinstance(replication_factor, (int, np.integer))
+        or replication_factor < 0
+    ):
+        raise ValueError("replication_factor deve ser inteiro >= 0.")
+
+    rng = np.random.default_rng(random_state)
+
+    # Identifica exclusivamente as features do modelo.
+    feature_columns = [
+        col for col in X.columns
+        if col not in ["source_id", "fold_id"]
+    ]
+
+    # Identifica as observações originais.
+    X["replica_id"] = 0
+
+    X_expanded = [X]
+    y_expanded = [y.copy()]
+
+    # Seleciona features distintas e originalmente
+    # diferentes de zero para cada observação.
+    selected_features = []
+
+    for _, row in X.iterrows():
+
+        eligible = [
+            col for col in feature_columns
+            if pd.notna(row[col]) and row[col] != 0
+        ]
+
+        if len(eligible) < replication_factor:
+            raise ValueError(
+                f"Features elegíveis insuficientes para "
+                f"source_id={row['source_id']}."
+            )
+
+        selected_features.append(
+            rng.choice(
+                eligible,
+                size=replication_factor,
+                replace=False
+            )
+        )
+
+    # Geração das réplicas.
+    for replica_id in range(1, replication_factor + 1):
+
+        X_replica = X.copy()
+
+        X_replica["replica_id"] = replica_id
+
+        for idx, features in enumerate(selected_features):
+
+            feature = features[replica_id - 1]
+
+            X_replica.at[idx, feature] = 0
+
+        X_expanded.append(X_replica)
+        y_expanded.append(y.copy())
+
+    return (
+        pd.concat(X_expanded, ignore_index=True),
+        np.concatenate(y_expanded)
+    )
 
 
 def _rows(X, index):
@@ -154,12 +274,42 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5):
     O classification_report e a confusion_matrix de K-Fold reúnem
     previsões out-of-fold (uma previsão para cada observação).
     """
+    
     X, y = _get_xy(dataset)
     labels = np.unique(y)
 
+    splits = []
+
+    for fold_id in range(1, k + 1):
+
+        # Treino: observações originais e réplicas.
+        train_idx = np.flatnonzero(
+            X["fold_id"] != fold_id
+        )
+
+        # Validação: exclusivamente observações originais.
+        val_idx = np.flatnonzero(
+            (X["fold_id"] == fold_id) &
+            (X["replica_id"] == 0) #quando assumir posição de validação, desconsiderará as réplicas
+        )
+
+        # Verificação de data leakage entre originais e réplicas.
+        assert set(X.iloc[train_idx]["source_id"]).isdisjoint(
+            X.iloc[val_idx]["source_id"]
+        )
+
+        splits.append((train_idx, val_idx))
+
     partitions = {
-        "K-Fold": kfold(dataset, stratified=stratified, k=k),
+        "K-Fold": splits,
     }
+
+    # Remove os metadados antes do treinamento.
+    X = X.drop(columns=[
+        "source_id",
+        "fold_id",
+        "replica_id"
+    ])
 
     lines = [
         "PHOTOVOLTAIC FAULT DETECTION - MODEL ASSESSMENT",
@@ -231,17 +381,38 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5):
     return "\n".join(lines) + "\n"
 
 
+
 def main():
-    # O CSV já foi higienizado: não reaplicar filtros em cada fold.
+
     df = pd.read_csv(DATASET_PATH)
+
     X = df.iloc[:, :-1]
     y = df.iloc[:, -1]
 
-    report = compare_classifiers(
-        (X, y), stratified=True, test_size=0.20, k=5
+    # Preparação e persistência da segmentação.
+    dataset = prepare_dataset(
+        (X, y),
+        stratified=True,
+        k=5
     )
+
+    # Expansão com Zero-out Noise.
+    dataset = zeroout_expansion(
+        dataset,
+        replication_factor=2 #duas copias zeroout para cada amostra original
+    )
+
+    # Execução do benchmark.
+    report = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=5
+    )
+
     print(report, end="")
+
     OUTPUT_PATH.write_text(report, encoding="utf-8")
+
 
 
 if __name__ == "__main__":
