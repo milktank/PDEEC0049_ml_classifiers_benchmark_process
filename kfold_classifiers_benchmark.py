@@ -316,8 +316,8 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=
     # Remove os metadados antes do treinamento.
     if original:
         X = X.drop(columns=[
-        "source_id",
-        "fold_id"
+            "source_id",
+            "fold_id"
         ])
     else :
         X = X.drop(columns=[
