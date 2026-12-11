@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from datetime import *
 
 from sklearn.base import clone
 from sklearn.model_selection import train_test_split, KFold, StratifiedKFold
@@ -38,7 +39,8 @@ from sklearn.metrics import (
 
 RANDOM_STATE = 42
 DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
-OUTPUT_PATH = Path(__file__).with_name("kfold_results.txt")
+OUTPUT_PATH_ORIGINAL = Path(__file__).with_name("kfold_results_original.txt").with_name(f"kfold_results_original{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_ZEROOUT = Path(__file__).with_name("kfold_results_zeroout.txt").with_name(f"kfold_results_zeroout{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 
 def _get_xy(dataset):
     """Valida e extrai (X, y), sem modificar os dados fornecidos."""
@@ -267,12 +269,13 @@ def _metrics(y_true, y_pred):
     }
 
 
-def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5):
+def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=True):
     """Retorna texto de resultados de K-Fold, sem imprimir.
 
     As métricas K-Fold são a média e o desvio-padrão amostral dos folds.
     O classification_report e a confusion_matrix de K-Fold reúnem
     previsões out-of-fold (uma previsão para cada observação).
+    Com original=False, espera dados expandidos e avalia apenas os originais.
     """
     
     X, y = _get_xy(dataset)
@@ -287,11 +290,16 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5):
             X["fold_id"] != fold_id
         )
 
-        # Validação: exclusivamente observações originais.
-        val_idx = np.flatnonzero(
-            (X["fold_id"] == fold_id) &
-            (X["replica_id"] == 0) #quando assumir posição de validação, desconsiderará as réplicas
-        )
+        if original:
+            val_idx = np.flatnonzero(
+                (X["fold_id"] == fold_id)
+            )
+        else:
+            # Validação: exclusivamente observações originais.
+            val_idx = np.flatnonzero(
+                (X["fold_id"] == fold_id) &
+                (X["replica_id"] == 0) #quando assumir posição de validação, desconsiderará as réplicas
+            )
 
         # Verificação de data leakage entre originais e réplicas.
         assert set(X.iloc[train_idx]["source_id"]).isdisjoint(
@@ -303,18 +311,27 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5):
     partitions = {
         "K-Fold": splits,
     }
+    validation_samples = sum(len(val_idx) for _, val_idx in splits)
 
     # Remove os metadados antes do treinamento.
-    X = X.drop(columns=[
+    if original:
+        X = X.drop(columns=[
         "source_id",
-        "fold_id",
-        "replica_id"
-    ])
+        "fold_id"
+        ])
+    else :
+        X = X.drop(columns=[
+            "source_id",
+            "fold_id",
+            "replica_id"
+        ])
 
     lines = [
         "PHOTOVOLTAIC FAULT DETECTION - MODEL ASSESSMENT",
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "=" * 52,
-        f"Total samples: {len(y)}",
+        f"Input samples (including replicas): {len(y)}",
+        f"Out-of-fold validation samples: {validation_samples}",
         f"Number of classes: {len(labels)}",
         f"Stratified: {stratified}",
         f"K-Fold k: {k}",
@@ -396,24 +413,32 @@ def main():
         k=5
     )
 
+    # Execução do benchmark.
+    report = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=5,
+        original=True
+    )
+    OUTPUT_PATH_ORIGINAL.write_text(report, encoding="utf-8")
+
     # Expansão com Zero-out Noise.
     dataset = zeroout_expansion(
         dataset,
         replication_factor=2 #duas copias zeroout para cada amostra original
     )
 
-    # Execução do benchmark.
-    report = compare_classifiers(
+    # Execução do benchmark com zero-out noise.
+    report_zeroout = compare_classifiers(
         dataset,
         stratified=True,
-        k=5
+        k=5,
+        original=False
     )
 
-    print(report, end="")
+    print(report_zeroout, end="")
 
-    OUTPUT_PATH.write_text(report, encoding="utf-8")
-
-
+    OUTPUT_PATH_ZEROOUT.write_text(report_zeroout, encoding="utf-8")
 
 if __name__ == "__main__":
     main()

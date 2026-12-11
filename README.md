@@ -28,18 +28,23 @@ e executa as seguintes etapas:
 2. `prepare_dataset()` cria um `source_id` único para cada observação e atribui
    um `fold_id` usando K-Fold estratificado por omissão (5 folds, embaralhados,
    `random_state=42`).
-3. `zeroout_expansion()` pode gerar versões Zero-out das observações. Cada
-   versão mantém a classe, o `source_id` e o `fold_id`, recebe um `replica_id`
+3. Executa primeiro o benchmark de referência, apenas com as observações
+   originais.
+4. `zeroout_expansion()` gera versões Zero-out para o segundo benchmark. Cada
+   réplica mantém a classe, o `source_id` e o `fold_id`, recebe um `replica_id`
    e tem uma feature elegível substituída por zero.
-4. `compare_classifiers()` treina e avalia os modelos usando os folds
-   preparados. As observações de validação são apenas as originais
-   (`replica_id == 0`); originais e réplicas da mesma fonte permanecem no
-   mesmo fold, evitando que uma réplica de uma observação de validação entre
-   no treino.
-5. Escreve o relatório no terminal e em `kfold_results.txt`.
+5. Executa o benchmark Zero-out nos mesmos folds: as réplicas das observações
+   de treino são incluídas no treino, mas a validação contém apenas observações
+   originais (`replica_id == 0`). Assim, a comparação usa as mesmas observações
+   de validação e nenhuma réplica de uma observação de validação entra no
+   treino.
+6. Guarda relatórios separados, com timestamp, para o benchmark original e o
+   Zero-out. O relatório Zero-out também é apresentado no terminal.
 
 Os metadados `source_id`, `fold_id` e `replica_id` são removidos antes do
-treino; não são usados como features pelos modelos.
+treino; não são usados como features pelos modelos. O relatório Zero-out
+distingue a quantidade de linhas de entrada (incluindo réplicas) da quantidade
+de observações originais avaliadas out-of-fold.
 
 ### Expansão opcional, sem réplicas
 
@@ -77,12 +82,27 @@ originais.
 
 ## Requisitos e dados
 
-É necessário Python 3 e as bibliotecas NumPy, pandas e scikit-learn. Instale-as
-no ambiente Python ativo com:
+É necessário Python 3. Recomenda-se criar um ambiente virtual para manter as
+dependências do projeto isoladas das restantes instalações Python.
+
+No macOS/Linux, a partir da raiz do repositório:
 
 ```bash
-python -m pip install numpy pandas scikit-learn
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
+
+No Windows, use:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
+
+Execute o benchmark com o ambiente virtual ativado. Para voltar a ativá-lo
+numa sessão futura no macOS/Linux, use `source .venv/bin/activate`.
 
 O script espera encontrar `fault_data_higienizado.csv` na mesma pasta que
 `kfold_classifiers_benchmark.py`. Esse CSV não está incluído neste repositório.
@@ -99,8 +119,9 @@ Com o CSV no local esperado:
 python kfold_classifiers_benchmark.py
 ```
 
-O relatório é apresentado no terminal e guardado em `kfold_results.txt`, ao
-lado do script.
+Os relatórios são guardados ao lado do script em ficheiros com timestamp:
+`kfold_results_original_YYYYMMDD_HHMMSS.txt` e
+`kfold_results_zeroout_YYYYMMDD_HHMMSS.txt`.
 
 ## Utilização das funções
 
@@ -122,15 +143,22 @@ y = df.iloc[:, -1]
 
 dataset = prepare_dataset((X, y), stratified=True, k=5)
 dataset = zeroout_expansion(dataset, replication_factor=0)
-report = compare_classifiers(dataset, stratified=True, k=5)
+report = compare_classifiers(
+    dataset,
+    stratified=True,
+    k=5,
+    original=False,
+)
 print(report, end="")
 ```
 
 `prepare_dataset()` e `zeroout_expansion()` devolvem um par `(X, y)`. O
 resultado de `prepare_dataset()` deve ser passado à expansão, mesmo quando o
 fator de replicação é zero, pois o benchmark usa os metadados de origem e fold
-criados nessa etapa. O valor de `k` passado a `compare_classifiers()` deve
-corresponder ao usado na preparação.
+criados nessa etapa. Use `original=False` para o conjunto passado por
+`zeroout_expansion()`: essa opção exclui `replica_id` das features e mantém
+apenas as observações originais na validação. O valor de `k` passado a
+`compare_classifiers()` deve corresponder ao usado na preparação.
 
 ## Estrutura do repositório
 
