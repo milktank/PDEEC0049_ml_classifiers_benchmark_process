@@ -4,6 +4,19 @@ Registo das principais alterações ao benchmark. A comparação com a versão
 preliminar considera o script `Preliminary_holdout_kfold.py` fornecido com o
 projeto.
 
+## [Unreleased] - SMOTE nas classes minoritárias
+
+### Adicionado
+
+- `smote_benchmark.py`: SMOTE, Borderline-SMOTE e SMOTE-NC aplicados só às
+  classes 2 e 5 e só ao treino de cada fold, comparados com o baseline e com
+  `class_weight="balanced"` em `RepeatedStratifiedKFold` 5 × 10.
+- Teste t emparelhado corrigido (Nadeau & Bengio, 2003) para a diferença de
+  Macro F1 face ao baseline.
+- `tests/test_smote_benchmark.py`: contagens por classe, valores discretos
+  válidos no SMOTE-NC, determinismo e ausência de reamostragem na validação.
+- `imbalanced-learn` e `scipy` em `requirements.txt`.
+
 ## [Unreleased] - 2026-12-11
 
 ### Adicionado
