@@ -123,6 +123,33 @@ Os relatórios são guardados ao lado do script em ficheiros com timestamp:
 `kfold_results_original_YYYYMMDD_HHMMSS.txt` e
 `kfold_results_zeroout_YYYYMMDD_HHMMSS.txt`.
 
+## Oversampling das classes minoritárias (SMOTE)
+
+`smote_benchmark.py` compara, com os mesmos quatro classificadores, cinco
+estratégias para as classes minoritárias 2 (sobreaquecimento, 60 amostras) e
+5 (sombreamento/sujidade, 24 amostras):
+
+| Estratégia | O que faz |
+|---|---|
+| `baseline` | Sem reequilíbrio. |
+| `balanced` | `class_weight="balanced"` (LR, RF) ou priors uniformes (GNB). O kNN não tem equivalente. |
+| `smote` | SMOTE nas classes 2 e 5. |
+| `borderline` | Borderline-SMOTE: só gera amostras perto da fronteira entre classes. |
+| `smotenc` | SMOTE-NC: as features de configuração (módulos, strings, paralelos) são categóricas, por isso nunca recebem valores interpolados. |
+
+O oversampling corre dentro de um `imblearn.pipeline.Pipeline`
+(`StandardScaler` → sampler → classificador), por isso só é aplicado ao treino
+de cada fold; a validação usa sempre as observações reais. A avaliação usa
+`RepeatedStratifiedKFold` (5 × 10) com os mesmos splits em todas as
+estratégias, e a diferença face ao baseline é testada com o t-test corrigido de
+Nadeau & Bengio.
+
+```bash
+python smote_benchmark.py                 # alvo: igualar a classe maioritária
+python smote_benchmark.py --target 0.3    # classes 2 e 5 a 30 % da maioritária
+python -m pytest -q tests
+```
+
 ## Utilização das funções
 
 As funções de preparação e avaliação também podem ser chamadas a partir de
@@ -165,6 +192,8 @@ apenas as observações originais na validação. O valor de `k` passado a
 ```text
 .
 ├── kfold_classifiers_benchmark.py
+├── smote_benchmark.py
+├── tests/
 ├── LICENSE
 ├── README.md
 └── fault_data_higienizado.csv  # fornecido localmente; não incluído no Git
