@@ -1,13 +1,19 @@
-"""Oversampling das classes minoritárias (SMOTE e variantes) dentro de cada fold.
+"""Protocolo único para as estratégias de Data Augmentation, dentro de cada fold.
 
 Este módulo não altera kfold_classifiers_benchmark.py: reutiliza o mesmo
-dataset, a mesma semente e os mesmos quatro classificadores, e acrescenta
-estratégias de reequilíbrio aplicadas SÓ aos dados de treino de cada fold.
+dataset, a mesma semente e os mesmos quatro classificadores, e avalia todas
+as estratégias com os MESMOS splits e o MESMO teste estatístico. Toda a
+geração de dados é aplicada SÓ aos dados de treino de cada fold.
 
 Estratégias comparadas:
-    baseline         sem reequilíbrio (igual ao benchmark original)
+    baseline         sem alteração dos dados (igual ao benchmark original)
     balanced         class_weight="balanced" (LR, RF); priors uniformes (GNB);
                      o kNN não tem equivalente e repete o baseline
+    zeroout          Zero-out Noise do benchmark original: 2 réplicas de cada
+                     amostra de treino, cada uma com uma feature distinta a 0
+    jitter           ruído gaussiano: 2 réplicas de cada amostra de treino,
+                     com ruído N(0, (0.03*desvio-padrão do treino)^2) só nas
+                     features contínuas; as features de configuração ficam fixas
     smote            SMOTE nas classes 2 e 5
     borderline       Borderline-SMOTE (variante 1) nas classes 2 e 5
     smotenc          SMOTE-NC nas classes 2 e 5: as features de configuração
@@ -23,10 +29,12 @@ imbalanced-learn, o sampler só corre em fit(); em predict() é ignorado.
 Avaliação: RepeatedStratifiedKFold (5 folds x 10 repetições), com os mesmos
 splits para todas as estratégias, o que permite comparações emparelhadas.
 A diferença face ao baseline é acompanhada de um intervalo de confiança a 95 %
-com a correção de Nadeau & Bengio (2003) para folds sobrepostos.
+com a correção de Nadeau & Bengio (2003) para folds sobrepostos, e os p-valores
+de cada modelo são ajustados com o método de Holm (várias estratégias
+comparadas com o mesmo baseline).
 
 Execução:
-    python smote_benchmark.py                 # 5x10, alvo = classe maioritária
+    python smote_benchmark.py                 # 5x10, todas as estratégias
     python smote_benchmark.py --repeats 3 --target 0.5
 """
 
@@ -60,7 +68,12 @@ DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
 MINORITY_CLASSES = (2, 5)
 # Posições (no CSV) das features de configuração, que são discretas.
 DISCRETE_FEATURES = (7, 8, 9)
-STRATEGIES = ("baseline", "balanced", "smote", "borderline", "smotenc")
+# Irradiance, Temperature, Voc, Isc, Vmp, Imp, Fill factor.
+CONTINUOUS_FEATURES = (0, 1, 2, 3, 4, 5, 6)
+REPLICA_STRATEGIES = ("zeroout", "jitter")
+OVERSAMPLING_STRATEGIES = ("smote", "borderline", "smotenc")
+STRATEGIES = ("baseline", "balanced") + REPLICA_STRATEGIES \
+    + OVERSAMPLING_STRATEGIES
 MODELS = ("Logistic Regression", "Random Forest", "KNN", "Gaussian Naive Bayes")
 
 
@@ -92,6 +105,11 @@ class MinorityOversampler:
 
     Calcula o sampling_strategy a partir do y de treino de cada fold, para
     que só as classes 2 e 5 cresçam e as restantes fiquem intactas.
+
+    Os vizinhos são procurados com as features normalizadas (média 0,
+    desvio-padrão 1, estatísticas do treino), porque sem isso Irradiance
+    dominaria a distância. As amostras devolvidas voltam à escala original,
+    para que o classificador receba os dados como no benchmark original.
     """
 
     def __init__(self, kind="smote", target=1.0, k_neighbors=5,
@@ -136,15 +154,103 @@ class MinorityOversampler:
         raise ValueError(f"Sampler desconhecido: {self.kind}")
 
     def fit_resample(self, X, y):
-        return self._sampler(np.asarray(y)).fit_resample(X, y)
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        scaler = StandardScaler().fit(X)
+        Xs, ys = self._sampler(y).fit_resample(scaler.transform(X), y)
+        Xr = scaler.inverse_transform(Xs)
+        # O imbalanced-learn devolve primeiro as amostras originais: repõe-se
+        # o valor exato (evita erros de arredondamento da ida e volta).
+        n = len(X)
+        Xr[:n] = X
+        if self.kind == "smotenc":
+            # Garante que as features categóricas só têm valores observados.
+            for c in self.categorical_features:
+                values = np.unique(X[:, c])
+                nearest = np.abs(Xr[:, [c]] - values).argmin(axis=1)
+                Xr[:, c] = values[nearest]
+        return Xr, ys
+
+
+class ReplicaAugmenter:
+    """Cria réplicas perturbadas de TODAS as amostras de treino.
+
+    kind="zeroout": reproduz zeroout_expansion() do benchmark original. Para
+        cada amostra escolhem-se n_replicas features distintas e diferentes de
+        zero; a réplica r recebe 0 na r-ésima feature escolhida.
+    kind="jitter": cada réplica soma ruído gaussiano às features contínuas,
+        com desvio-padrão sigma * (desvio-padrão dessa feature no treino).
+
+    As amostras originais mantêm-se; o resultado tem (1 + n_replicas) vezes
+    mais linhas, todas com a classe da amostra de origem.
+    """
+
+    def __init__(self, kind="zeroout", n_replicas=2, sigma=0.03,
+                 continuous_features=CONTINUOUS_FEATURES,
+                 random_state=RANDOM_STATE):
+        self.kind = kind
+        self.n_replicas = n_replicas
+        self.sigma = sigma
+        self.continuous_features = continuous_features
+        self.random_state = random_state
+
+    def get_params(self, deep=True):
+        return {
+            "kind": self.kind,
+            "n_replicas": self.n_replicas,
+            "sigma": self.sigma,
+            "continuous_features": self.continuous_features,
+            "random_state": self.random_state,
+        }
+
+    def set_params(self, **params):
+        for key, value in params.items():
+            setattr(self, key, value)
+        return self
+
+    def fit_resample(self, X, y):
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y)
+        rng = np.random.default_rng(self.random_state)
+        replicas = [X]
+
+        if self.kind == "zeroout":
+            chosen = []
+            for row in X:
+                eligible = np.flatnonzero(row != 0)
+                if len(eligible) < self.n_replicas:
+                    raise ValueError("Features não nulas insuficientes.")
+                chosen.append(rng.choice(eligible, size=self.n_replicas,
+                                         replace=False))
+            chosen = np.asarray(chosen)
+            rows = np.arange(len(X))
+            for r in range(self.n_replicas):
+                Xr = X.copy()
+                Xr[rows, chosen[:, r]] = 0.0
+                replicas.append(Xr)
+        elif self.kind == "jitter":
+            cols = list(self.continuous_features)
+            scale = self.sigma * X[:, cols].std(axis=0, ddof=1)
+            for _ in range(self.n_replicas):
+                Xr = X.copy()
+                Xr[:, cols] += rng.normal(0.0, scale, size=(len(X), len(cols)))
+                replicas.append(Xr)
+        else:
+            raise ValueError(f"Augmenter desconhecido: {self.kind}")
+
+        return np.vstack(replicas), np.tile(y, self.n_replicas + 1)
 
 
 def build_model(name, strategy="baseline", target=1.0):
-    """Pipeline: StandardScaler -> [oversampler] -> classificador.
+    """Pipeline com a geração de dados no sítio certo para cada estratégia.
 
-    O scaler vem antes do SMOTE para que os vizinhos sejam calculados com
-    as features na mesma escala (sem isso, Irradiance domina a distância).
-    RF e GNB são invariantes à escala, por isso o scaler não os altera.
+    [geração de dados] -> [StandardScaler, só LR e kNN] -> classificador
+
+    É a mesma estrutura do benchmark original: a geração de dados (Zero-out,
+    jitter ou SMOTE) recebe os valores físicos do treino, e o StandardScaler
+    só existe nos modelos que o original normaliza (LR e kNN), ajustado ao
+    treino já expandido. O Pipeline do imbalanced-learn só gera dados em
+    fit(); em predict() a validação passa sem alterações.
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"Estratégia desconhecida: {strategy}")
@@ -165,9 +271,13 @@ def build_model(name, strategy="baseline", target=1.0):
     else:
         raise ValueError(f"Modelo desconhecido: {name}")
 
-    steps = [("scaler", StandardScaler())]
-    if strategy in ("smote", "borderline", "smotenc"):
+    steps = []
+    if strategy in REPLICA_STRATEGIES:
+        steps.append(("augment", ReplicaAugmenter(strategy)))
+    if strategy in OVERSAMPLING_STRATEGIES:
         steps.append(("oversample", MinorityOversampler(strategy, target)))
+    if name in ("Logistic Regression", "KNN"):
+        steps.append(("scaler", StandardScaler()))
     steps.append(("clf", clf))
     return Pipeline(steps)
 
@@ -227,6 +337,19 @@ def corrected_paired_ttest(diff, n_train, n_test, k):
     return diff.mean(), half, p
 
 
+def holm(pvalues):
+    """Ajuste de Holm-Bonferroni para várias comparações com o baseline."""
+    p = np.asarray(pvalues, dtype=float)
+    order = np.argsort(p)
+    m = len(p)
+    adjusted = np.empty(m)
+    running = 0.0
+    for rank, idx in enumerate(order):
+        running = max(running, (m - rank) * p[idx])
+        adjusted[idx] = min(1.0, running)
+    return adjusted
+
+
 def run_benchmark(X, y, k=5, repeats=10, target=1.0,
                   strategies=STRATEGIES, models=MODELS):
     """Corre todas as combinações e devolve (resumo, folds, matrizes)."""
@@ -252,39 +375,52 @@ def run_benchmark(X, y, k=5, repeats=10, target=1.0,
                 df["macro_f1"] - base["macro_f1"], n_train, n_test, k)
             row.update(d_macro_f1=d, d_macro_f1_ci=half, p_macro_f1=p)
             rows.append(row)
-    return pd.DataFrame(rows), per_fold, cms
+    summary = pd.DataFrame(rows)
+
+    # Holm dentro de cada modelo, sobre as estratégias diferentes do baseline.
+    summary["p_holm"] = np.nan
+    for m in models:
+        mask = (summary.model == m) & (summary.strategy != "baseline")
+        summary.loc[mask, "p_holm"] = holm(summary.loc[mask, "p_macro_f1"])
+    return summary, per_fold, cms
 
 
 def format_report(summary, cms, k, repeats, target, y):
     labels = np.unique(y)
     lines = [
-        "PHOTOVOLTAIC FAULT DETECTION - MINORITY OVERSAMPLING",
+        "PHOTOVOLTAIC FAULT DETECTION - DATA AUGMENTATION (COMMON PROTOCOL)",
         datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "=" * 72,
         f"Samples: {len(y)} | class counts: "
         + ", ".join(f"{c}={int(np.sum(y == c))}" for c in labels),
         f"Validation: RepeatedStratifiedKFold k={k} x {repeats} repeats "
         f"(same splits for every strategy)",
-        f"Oversampled classes: {list(MINORITY_CLASSES)} -> "
+        f"SMOTE variants: classes {list(MINORITY_CLASSES)} -> "
         f"{target:.0%} of the majority class of each training fold",
+        "Zero-out / jitter: 2 replicas of every training sample "
+        "(jitter sigma = 3% of the training std, continuous features only)",
         f"Random state: {RANDOM_STATE}",
         "",
         "dF1 = paired difference in Macro F1 vs baseline, with 95% CI and",
-        "p-value of the corrected resampled t-test (Nadeau & Bengio, 2003).",
+        "p-value of the corrected resampled t-test (Nadeau & Bengio, 2003);",
+        "p_Holm = p-value adjusted with Holm across the strategies of a model.",
     ]
     for m, group in summary.groupby("model", sort=False):
         lines += ["", "=" * 72, m, "=" * 72,
                   f"{'strategy':<11}{'MacroF1':>9}{'BalAcc':>9}"
-                  f"{'Rec2':>8}{'Rec5':>8}   {'dF1 [95% CI]':<22}{'p':>7}"]
+                  f"{'Rec2':>8}{'Rec5':>8}   {'dF1 [95% CI]':<17}{'p':>7}"
+                  f"{'p_Holm':>8}"]
         for _, r in group.iterrows():
             if r.strategy == "baseline":
-                delta, p = "-", ""
+                delta, p, ph = "-", "", ""
             else:
                 delta = (f"{r.d_macro_f1:+.3f} ±{r.d_macro_f1_ci:.3f}")
                 p = f"{r.p_macro_f1:.3f}"
+                ph = f"{r.p_holm:.3f}"
             lines.append(
                 f"{r.strategy:<11}{r.macro_f1:>9.3f}{r.bal_acc:>9.3f}"
-                f"{r.recall_2:>8.3f}{r.recall_5:>8.3f}   {delta:<22}{p:>7}")
+                f"{r.recall_2:>8.3f}{r.recall_5:>8.3f}   {delta:<17}{p:>7}"
+                f"{ph:>8}")
         for s in group.strategy:
             lines += ["", f"Confusion matrix ({s}, summed over "
                       f"{repeats} repeats, order {labels.tolist()}):",
