@@ -56,3 +56,35 @@ def test_validation_is_never_resampled():
     model = sb.build_model("KNN", "smote").fit(X[train_idx], Y[train_idx])
     assert len(model.predict(X[val_idx])) == len(val_idx)
     assert set(train_idx).isdisjoint(val_idx)
+
+
+def test_zeroout_matches_original_benchmark():
+    """Aplicado ao dataset completo, reproduz zeroout_expansion() do original."""
+    import pandas as pd
+    import kfold_classifiers_benchmark as kb
+
+    df = pd.read_csv(kb.DATASET_PATH)
+    X_df, y_s = df.iloc[:, :-1], df.iloc[:, -1]
+    Xe, ye = kb.zeroout_expansion(kb.prepare_dataset((X_df, y_s)))
+    expected = Xe.drop(columns=["source_id", "fold_id", "replica_id"])
+    Xa, ya = sb.ReplicaAugmenter("zeroout").fit_resample(
+        X_df.to_numpy(float), y_s.to_numpy())
+    assert np.array_equal(Xa, expected.to_numpy(float))
+    assert np.array_equal(ya, ye)
+
+
+def test_jitter_only_touches_continuous_features():
+    Xt, yt = _train_fold()
+    Xa, ya = sb.ReplicaAugmenter("jitter").fit_resample(Xt, yt)
+    n = len(Xt)
+    assert Xa.shape == (3 * n, Xt.shape[1])
+    assert np.array_equal(Xa[:n], Xt)                 # originais intactos
+    assert np.array_equal(ya, np.tile(yt, 3))         # classe preservada
+    disc = list(sb.DISCRETE_FEATURES)
+    assert np.array_equal(Xa[n:, disc], np.vstack([Xt, Xt])[:, disc])
+    assert not np.array_equal(Xa[n:2 * n], Xt)        # houve perturbação
+
+
+def test_holm():
+    adjusted = sb.holm([0.01, 0.04, 0.03])
+    assert np.allclose(adjusted, [0.03, 0.06, 0.06])
