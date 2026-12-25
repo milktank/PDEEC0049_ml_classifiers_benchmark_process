@@ -9,6 +9,7 @@
 \usepackage{xcolor}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 \begin{document}
@@ -57,8 +58,18 @@ component, formatting, style, styling, insert
 \end{IEEEkeywords}
 
 \section{Introduction}
+\label{sec:introduction}
+
+The availability of small datasets is a reality in several industrial applications, particularly in the context of fault diagnosis, in which the occurrence of faults and, consequently, the availability of measurements associated with such faults may be limited. Considering that fault diagnosis can be addressed, to a large extent, as a classification problem, understanding how different classification methods perform under such limitations becomes relevant. In this sense, evaluating the impact of the volume of data available for training, as well as the impact of applying different data augmentation techniques, allows us to understand how different classifiers respond to the manipulation of the data used for their training. Thus, the objective of this work is to develop and compare different machine learning classifiers, using a dataset originally composed of 700 occurrences on a context of Photovoltaic (PV) modules.
+
+A preliminary evaluation of the literature allowed us to identify studies addressing the empirical comparison of different machine learning classifiers~\cite{fernandezdelgado2014,caruana2006}, as well as emerging approaches concerning the data used for training such classifiers, namely Data-Centric Artificial Intelligence (DCAI)~\cite{jarrahi2023}. So, the possibility of improving the performance of classification models through the improvement of the data itself led us to extend the scope of the comparison, considering both the classification methods and the techniques applied to the dataset. To ensure a consistent and fair comparison across different classification approaches, a standardized evaluation protocol was established, based on the referenced literature, allowing us to evaluate Logistic Regression, Gaussian Naive Bayes, $k$-Nearest Neighbors and Random Forests under different data preparation and augmentation scenarios.
+
+The remainder of this paper is organized as follows. Section~\ref{sec:theoretical_background} presents the theoretical background concerning the selected classification methods, dataset generation, augmentation, enrichment and partitioning techniques. Section~\ref{sec:methodology} describes the methodology adopted for conducting the case study through a benchmark of classification methods, presenting the process design and the threats to validity. Section~\ref{sec:benchmark_execution} presents the execution of the benchmark, with data-centric-ai approaches and comparison of the classifiers. Finally, Section~\ref{sec:conclusion} presents the conclusions, limitations and directions for future work.
+
+
 
 \section{Theoretical Background}
+\label{sec:theoretical_background}
 
 \subsection{Classification Fundamentals in Machine Learning}
 
@@ -77,10 +88,11 @@ component, formatting, style, styling, insert
 \subsubsection{Cross-Validation}
 
 \section{Methodology}
+\label{sec:methodology}
 
 \subsection{Process Design}
 
-The overall process follows a data-centric AI perspective \cite{jarrahi2023}, comparing classifiers under a common evaluation protocol while systematically varying the training data. Fig.~\ref{fig:macro_methodology} presents the planned methodological process, including both completed and planned experiments.
+The overall process follows a data-centric AI perspective~\cite{jarrahi2023}, comparing classifiers under a common evaluation protocol while systematically varying the training data. Fig.~\ref{fig:macro_methodology} presents the planned methodological process, including both completed and planned experiments.
 
 % High-level methodological process (single-column IEEE figure).
 \begin{figure}[!t]
@@ -121,6 +133,7 @@ The overall process follows a data-centric AI perspective \cite{jarrahi2023}, co
 \subsection{Threats to Validity}
 
 \section{Benchmark Execution}
+\label{sec:benchmark_execution}
 
 \subsection{Comparison Between Holdout and Cross-Validation}
 
@@ -188,6 +201,7 @@ Fig.~\ref{fig:methodological_process} summarizes the benchmark execution perform
 
 
 \section{Conclusion}
+\label{sec:conclusion}
 
 % Original IEEE template examples retained for future use (uncomment as needed).
 % \section{Introduction}
@@ -385,42 +399,40 @@ Rui Castro: [contributions] -- [percentage].
 
 \begin{thebibliography}{00}
 
-% References from the project proposal.
-\bibitem{fisher2019}
-A. Fisher, C. Rudin, and F. Dominici, ``All models are wrong, but many are useful: Learning a variable's importance by studying an entire class of prediction models simultaneously,'' \emph{Journal of Machine Learning Research}, vol. 20, no. 177, pp. 1--81, 2019.
-
 \bibitem{fernandezdelgado2014}
-M. Fern\'{a}ndez-Delgado, E. Cernadas, S. Barro, and D. Amorim, ``Do we need hundreds of classifiers to solve real world classification problems?'' \emph{Journal of Machine Learning Research}, vol. 15, no. 90, pp. 3133--3181, 2014.
+M. Fern\'{a}ndez-Delgado, E. Cernadas, S. Barro, and D. Amorim, ``Do we need hundreds of classifiers to solve real world classification problems?'' \emph{J. Mach. Learn. Res.}, vol. 15, no. 90, pp. 3133--3181, 2014.
 
 \bibitem{caruana2006}
 R. Caruana and A. Niculescu-Mizil, ``An empirical comparison of supervised learning algorithms,'' in \emph{Proc. 23rd Int. Conf. Machine Learning (ICML)}, Pittsburgh, PA, USA, 2006, pp. 161--168, doi: 10.1145/1143844.1143865.
 
-% Additional references requested for the final report.
-\bibitem{quinonero2009}
-J. Qui\~{n}onero-Candela, M. Sugiyama, A. Schwaighofer, and N. D. Lawrence, Eds., \emph{Dataset Shift in Machine Learning}. Cambridge, MA, USA: MIT Press, 2009, doi: 10.7551/mitpress/9780262170055.001.0001.
-
-\bibitem{bommes2022}
-L. Bommes \emph{et al.}, ``Anomaly detection in IR images of PV modules using supervised contrastive learning,'' \emph{Progress in Photovoltaics: Research and Applications}, vol. 30, no. 6, pp. 597--614, 2022, doi: 10.1002/pip.3518.
-
-\bibitem{qu2026}
-J. Qu \emph{et al.}, ``Cross-array fault diagnosis of photovoltaic arrays with different configurations based on endpoint-dense gram feature encoding and mixup-enhanced domain adversarial network,'' \emph{Applied Energy}, vol. 410, Art. no. 127572, 2026, doi: 10.1016/j.apenergy.2026.127572.
-
-\bibitem{bischl2021}
-B. Bischl \emph{et al.}, ``OpenML benchmarking suites,'' in \emph{Proc. Neural Inf. Process. Syst. Track Datasets Benchmarks (NeurIPS)}, vol. 1, 2021.
-% Earlier preprint: arXiv:1708.03731.
-
-% Further methodological references already discussed in the project.
-\bibitem{kohavi1995}
-R. Kohavi, ``A study of cross-validation and bootstrap for accuracy estimation and model selection,'' in \emph{Proc. 14th Int. Joint Conf. Artificial Intelligence (IJCAI)}, 1995, pp. 1137--1144.
-
-\bibitem{fonseca2023}
-J. Fonseca and F. Ba\c{c}\~{a}o, ``Tabular and latent space synthetic data generation: A literature review,'' \emph{Journal of Big Data}, vol. 10, Art. no. 115, 2023, doi: 10.1186/s40537-023-00792-7.
-
-\bibitem{blagus2015}
-R. Blagus and L. Lusa, ``Joint use of over- and under-sampling techniques and cross-validation for the development and assessment of prediction models,'' \emph{BMC Bioinformatics}, vol. 16, Art. no. 363, 2015, doi: 10.1186/s12859-015-0784-9.
-
 \bibitem{jarrahi2023}
 M. H. Jarrahi, A. Memariani, and S. Guha, ``The principles of data-centric AI,'' \emph{Commun. ACM}, vol. 66, no. 8, pp. 84--92, Aug. 2023, doi: 10.1145/3571724.
+
+% Uncited sources retained for future sections. Activate in order of first citation.
+
+% \bibitem{fisher2019}
+% A. Fisher, C. Rudin, and F. Dominici, ``All models are wrong, but many are useful: Learning a variable's importance by studying an entire class of prediction models simultaneously,'' \emph{Journal of Machine Learning Research}, vol. 20, no. 177, pp. 1--81, 2019.
+
+% \bibitem{quinonero2009}
+% J. Qui\~{n}onero-Candela, M. Sugiyama, A. Schwaighofer, and N. D. Lawrence, Eds., \emph{Dataset Shift in Machine Learning}. Cambridge, MA, USA: MIT Press, 2009, doi: 10.7551/mitpress/9780262170055.001.0001.
+
+% \bibitem{bommes2022}
+% L. Bommes \emph{et al.}, ``Anomaly detection in IR images of PV modules using supervised contrastive learning,'' \emph{Progress in Photovoltaics: Research and Applications}, vol. 30, no. 6, pp. 597--614, 2022, doi: 10.1002/pip.3518.
+
+% \bibitem{qu2026}
+% J. Qu \emph{et al.}, ``Cross-array fault diagnosis of photovoltaic arrays with different configurations based on endpoint-dense gram feature encoding and mixup-enhanced domain adversarial network,'' \emph{Applied Energy}, vol. 410, Art. no. 127572, 2026, doi: 10.1016/j.apenergy.2026.127572.
+
+% \bibitem{bischl2021}
+% B. Bischl \emph{et al.}, ``OpenML benchmarking suites,'' in \emph{Proc. Neural Inf. Process. Syst. Track Datasets Benchmarks (NeurIPS)}, vol. 1, 2021.
+
+% \bibitem{kohavi1995}
+% R. Kohavi, ``A study of cross-validation and bootstrap for accuracy estimation and model selection,'' in \emph{Proc. 14th Int. Joint Conf. Artificial Intelligence (IJCAI)}, 1995, pp. 1137--1144.
+
+% \bibitem{fonseca2023}
+% J. Fonseca and F. Ba\c{c}\~{a}o, ``Tabular and latent space synthetic data generation: A literature review,'' \emph{Journal of Big Data}, vol. 10, Art. no. 115, 2023, doi: 10.1186/s40537-023-00792-7.
+
+% \bibitem{blagus2015}
+% R. Blagus and L. Lusa, ``Joint use of over- and under-sampling techniques and cross-validation for the development and assessment of prediction models,'' \emph{BMC Bioinformatics}, vol. 16, Art. no. 363, 2015, doi: 10.1186/s12859-015-0784-9.
 
 \end{thebibliography}
 \vspace{12pt}
