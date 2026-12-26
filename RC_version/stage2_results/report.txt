@@ -1,0 +1,64 @@
+STAGE 2 - HYPERPARAMETER TUNING ON THE PREPROCESSED DATASET
+====================================================================================
+50 splits (same as stage 1), inner 5-fold grid search scored by balanced accuracy
+
+Balanced accuracy on the test sets (%), mean +/- SD over splits, best first
+Model                         Default          Tuned  Tuned-default  p-value
+KNN                       90.5 +/- 5.5    98.3 +/- 2.0          +7.72    0.005
+Neural Network (MLP)      96.8 +/- 3.4    96.7 +/- 3.4          -0.12    0.769
+Logistic Regression       88.0 +/- 4.3    96.3 +/- 2.7          +8.35    0.000
+Random Forest             96.4 +/- 2.8    96.3 +/- 2.8          -0.09    0.856
+KNN (k >= 3)              90.5 +/- 5.5    95.9 +/- 3.8          +5.37    0.043
+Gaussian Naive Bayes      78.5 +/- 2.8    79.3 +/- 3.2          +0.86    0.131
+
+Best tuned model: KNN. Difference to the other tuned models:
+Other model             Difference  p-value
+Neural Network (MLP)         +1.61    0.263
+Logistic Regression          +1.93    0.138
+Random Forest                +1.99    0.192
+KNN (k >= 3)                 +2.35    0.159
+Gaussian Naive Bayes        +18.93    0.000
+
+Recall per fault type, tuned models (%)
+Model                    Open Circuit    Overheating  Short Circuit          Aging        Shading
+KNN                              99.8           98.3           98.3           99.4           95.5
+Neural Network (MLP)            100.0           98.3           99.2          100.0           85.7
+Logistic Regression              98.8           96.5           99.1          100.0           87.3
+Random Forest                    98.1           95.2           95.5           99.7           92.9
+KNN (k >= 3)                     99.8           95.0           97.6           99.4           87.8
+Gaussian Naive Bayes             29.9          100.0           74.3           96.6           95.8
+
+Final hyperparameters (most frequently chosen across splits)
+KNN                   {'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}  [chosen in 32/50 splits]
+Neural Network (MLP)  {'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}  [chosen in 9/50 splits]
+Logistic Regression   {'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}  [chosen in 19/50 splits]
+Random Forest         {'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}  [chosen in 11/50 splits]
+KNN (k >= 3)          {'n_neighbors': 3, 'p': 1, 'weights': 'distance'}  [chosen in 37/50 splits]
+Gaussian Naive Bayes  {'var_smoothing': 1e-08}  [chosen in 27/50 splits]
+
+Near-duplicate check (standardised features)
+Closest training sample to a test sample: median 3.3% of the typical distance between two samples
+Test samples with a training sample closer than 5% of that distance: 79%
+
+Strongly correlated feature pairs (|r| >= 0.8)
+  N modules     N string      r = +0.98
+  Isc           Imp           r = +0.97
+  Voc           Vmp           r = +0.88
+
+Feature importance (mean over splits)
+Feature         RF impurity  RF permutation  LR permutation
+Fill factor           0.505          48.15%          46.36%
+Temperature           0.134          18.07%          23.42%
+Vmp                   0.121          17.12%           9.31%
+Irradiance            0.049           5.47%          25.74%
+Voc                   0.060           1.43%           9.98%
+N string              0.026           0.24%          11.43%
+Imp                   0.035           0.18%          16.45%
+N modules             0.011           0.16%           5.55%
+Isc                   0.047           0.11%          24.35%
+N parallel            0.012           0.07%           4.09%
+
+Notes: p-values from the corrected resampled t-test (Nadeau & Bengio, 2003).
+Permutation importance = drop in balanced accuracy when the feature is shuffled
+in the test set. Correlated features share their importance: shuffling one
+barely hurts if a correlated feature still carries the same information.

@@ -1,0 +1,14 @@
+# Python environment and cache (each person creates their own)
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Old versions of scripts and results
+*_old/
+*_old.py
+
+# Editor and system files
+.vscode/
+.DS_Store
+Thumbs.db
