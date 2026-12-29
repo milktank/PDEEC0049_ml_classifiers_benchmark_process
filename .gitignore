@@ -1,3 +1,6 @@
 .venv/
 *.log
 kfold_results*.txt
+smote_results*.txt
+__pycache__/
+.pytest_cache/

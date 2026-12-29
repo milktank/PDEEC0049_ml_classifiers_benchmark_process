@@ -123,6 +123,40 @@ Os relatórios são guardados ao lado do script em ficheiros com timestamp:
 `kfold_results_original_YYYYMMDD_HHMMSS.txt` e
 `kfold_results_zeroout_YYYYMMDD_HHMMSS.txt`.
 
+## Data Augmentation com protocolo único (`smote_benchmark.py`)
+
+`smote_benchmark.py` avalia todas as estratégias de geração de dados com o
+mesmo protocolo, para que os resultados sejam diretamente comparáveis:
+
+| Estratégia | O que faz |
+|---|---|
+| `baseline` | Sem alteração dos dados. |
+| `balanced` | `class_weight="balanced"` (LR, RF) ou priors uniformes (GNB). O kNN não tem equivalente. |
+| `zeroout` | Zero-out Noise do benchmark original: 2 réplicas de cada amostra de treino, cada uma com uma feature distinta a zero. |
+| `jitter` | 2 réplicas de cada amostra de treino com ruído gaussiano (σ = 3 % do desvio-padrão do treino) só nas features contínuas. |
+| `smote` | SMOTE nas classes minoritárias 2 e 5. |
+| `borderline` | Borderline-SMOTE: só gera amostras perto da fronteira entre classes. |
+| `smotenc` | SMOTE-NC: as features de configuração (módulos, strings, paralelos) são categóricas, por isso nunca recebem valores interpolados. |
+
+Protocolo comum:
+
+- a geração de dados corre dentro de um `imblearn.pipeline.Pipeline`
+  (geração → `StandardScaler` só em LR e kNN → classificador), por isso só é
+  aplicada ao treino de cada fold; a validação usa sempre as observações reais;
+- `RepeatedStratifiedKFold` (5 × 10) com os mesmos splits em todas as
+  estratégias;
+- diferença de Macro F1 face ao baseline com o t-test corrigido de
+  Nadeau & Bengio e p-valores ajustados com Holm dentro de cada modelo.
+
+Com o dataset completo, o `zeroout` reproduz exatamente as réplicas de
+`zeroout_expansion()`; os baselines coincidem com os do benchmark original.
+
+```bash
+python smote_benchmark.py                 # todas as estratégias, 5 × 10
+python smote_benchmark.py --target 0.3    # SMOTE: classes 2 e 5 a 30 % da maioritária
+python -m pytest -q tests
+```
+
 ## Utilização das funções
 
 As funções de preparação e avaliação também podem ser chamadas a partir de
@@ -165,6 +199,8 @@ apenas as observações originais na validação. O valor de `k` passado a
 ```text
 .
 ├── kfold_classifiers_benchmark.py
+├── smote_benchmark.py
+├── tests/
 ├── LICENSE
 ├── README.md
 └── fault_data_higienizado.csv  # fornecido localmente; não incluído no Git

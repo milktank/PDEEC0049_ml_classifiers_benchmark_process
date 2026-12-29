@@ -4,6 +4,39 @@ Registo das principais alterações ao benchmark. A comparação com a versão
 preliminar considera o script `Preliminary_holdout_kfold.py` fornecido com o
 projeto.
 
+## [Unreleased] - Protocolo único de Data Augmentation
+
+### Adicionado
+
+- Estratégias `zeroout` e `jitter` em `smote_benchmark.py`, avaliadas com os
+  mesmos splits (`RepeatedStratifiedKFold` 5 × 10) e o mesmo teste das
+  variantes SMOTE e de `class_weight="balanced"`.
+- `ReplicaAugmenter`: Zero-out aplicado dentro de cada fold (só treino) e
+  ruído gaussiano só nas features contínuas.
+- Ajuste de Holm dos p-valores dentro de cada modelo (coluna `p_Holm`).
+- Testes: o `zeroout` reproduz `zeroout_expansion()`; o `jitter` mantém as
+  features discretas, as amostras originais e as classes; ajuste de Holm.
+
+### Alterado
+
+- O `StandardScaler` passa a existir só em LR e kNN, como no benchmark
+  original; os baselines coincidem agora com os do original. O SMOTE continua
+  a procurar vizinhos com as features normalizadas e devolve as amostras na
+  escala original.
+
+## [Unreleased] - SMOTE nas classes minoritárias
+
+### Adicionado
+
+- `smote_benchmark.py`: SMOTE, Borderline-SMOTE e SMOTE-NC aplicados só às
+  classes 2 e 5 e só ao treino de cada fold, comparados com o baseline e com
+  `class_weight="balanced"` em `RepeatedStratifiedKFold` 5 × 10.
+- Teste t emparelhado corrigido (Nadeau & Bengio, 2003) para a diferença de
+  Macro F1 face ao baseline.
+- `tests/test_smote_benchmark.py`: contagens por classe, valores discretos
+  válidos no SMOTE-NC, determinismo e ausência de reamostragem na validação.
+- `imbalanced-learn` e `scipy` em `requirements.txt`.
+
 ## [Unreleased] - 2026-12-11
 
 ### Adicionado
