@@ -1,0 +1,301 @@
+split,model,params,inner_cv_balanced_accuracy
+1,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9435757575757575
+1,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9838257575757575
+1,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9503813131313132
+1,Random Forest,"{'max_depth': 10, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9729949494949496
+1,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7886714975845409
+1,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.970770202020202
+2,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9536388888888888
+2,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9671144049187529
+2,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9401724857268337
+2,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9567601010101011
+2,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.792671277997365
+2,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9583055555555555
+3,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9696767676767678
+3,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9831313131313133
+3,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9645234958278437
+3,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9472373737373736
+3,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7876992753623189
+3,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.976
+4,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9781212121212122
+4,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9952146464646464
+4,KNN (k >= 3),"{'n_neighbors': 5, 'p': 1, 'weights': 'distance'}",0.9728745059288538
+4,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9746919191919192
+4,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8212565876152832
+4,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9887878787878787
+5,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9719444444444445
+5,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9783644049187528
+5,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9535159200702678
+5,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.9631590909090908
+5,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.797667435221783
+5,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9737878787878789
+6,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9668333333333333
+6,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9822255160298639
+6,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.949336627140975
+6,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9526792929292929
+6,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.795401295564339
+6,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.96875
+7,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9649240228370664
+7,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9848543039086518
+7,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'uniform'}",0.9528813131313132
+7,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9591598594642073
+7,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7916831357048748
+7,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9700000000000001
+8,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9691944444444445
+8,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9922255160298639
+8,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9605512736056214
+8,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9580580808080809
+8,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7977404479578392
+8,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9675
+9,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9529090909090909
+9,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.972947738252086
+9,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9531522837066315
+9,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9619469696969697
+9,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7970838823012736
+9,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9642424242424242
+10,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9507878787878787
+10,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9761414141414141
+10,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.954060606060606
+10,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9576161616161617
+10,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8046909310496266
+10,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.001}",0.9843434343434343
+11,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9695757575757578
+11,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9790310715854194
+11,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9553189503732982
+11,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9475505050505051
+11,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7853381642512077
+11,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9673358585858587
+12,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.9697777777777778
+12,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9975378787878789
+12,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9843080808080806
+12,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9796237373737373
+12,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7950192138779094
+12,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.976
+13,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9751944444444444
+13,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9699022837066315
+13,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9529123847167325
+13,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9697626262626262
+13,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8011588713219148
+13,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9647500000000001
+14,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9576767676767677
+14,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9855335968379446
+14,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9516194554238032
+14,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9625252525252526
+14,Gaussian Naive Bayes,{'var_smoothing': 1e-12},0.7784853974527888
+14,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.971010101010101
+15,Logistic Regression,"{'C': 1000, 'l1_ratio': 1, 'solver': 'saga'}",0.9658989898989899
+15,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9587272727272728
+15,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9374729907773386
+15,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9705075757575757
+15,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8029704655248133
+15,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9654545454545455
+16,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9713535353535354
+16,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9877803030303032
+16,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.961179292929293
+16,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9467348484848486
+16,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7836116600790514
+16,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9710101010101011
+17,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9484646464646465
+17,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9728474967061924
+17,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9645891523935003
+17,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9540866271409751
+17,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7937565876152833
+17,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9747878787878788
+18,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.9636767676767677
+18,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9882633948177426
+18,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9533358585858587
+18,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9538154369784804
+18,Gaussian Naive Bayes,{'var_smoothing': 1e-12},0.7884123847167326
+18,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9687878787878788
+19,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9736767676767677
+19,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9857760210803688
+19,KNN (k >= 3),"{'n_neighbors': 5, 'p': 1, 'weights': 'distance'}",0.9448694554238033
+19,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.9694974747474749
+19,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8008558410188845
+19,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.001}",0.9775757575757575
+20,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9869722222222223
+20,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9913156565656566
+20,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9587702020202021
+20,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9880050505050505
+20,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.8179139218269654
+20,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9823257575757575
+21,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9512550505050503
+21,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.981540404040404
+21,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9465328282828283
+21,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9665083443126921
+21,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7996689723320157
+21,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.001}",0.9630303030303031
+22,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9597777777777778
+22,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9846876372419849
+22,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.971336627140975
+22,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9596237373737374
+22,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7946848924022836
+22,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9775757575757578
+23,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9690934343434344
+23,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9737810715854195
+23,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9584679402722882
+23,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9692979797979799
+23,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7975889328063241
+23,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9653939393939395
+24,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.964020202020202
+24,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9783012736056215
+24,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.916627031181379
+24,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9673005050505052
+24,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7912252964426878
+24,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9596969696969696
+25,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.9365858585858586
+25,KNN,"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9679401624945104
+25,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9679401624945104
+25,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9643863636363635
+25,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7912878787878788
+25,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9647878787878789
+26,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9547500000000001
+26,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9808333333333333
+26,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9493459595959596
+26,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.962919191919192
+26,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7967934782608695
+26,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9714166666666667
+27,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9881212121212121
+27,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9907255160298639
+27,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9552979797979798
+27,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.976911616161616
+27,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8146404259991217
+27,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9752323232323233
+28,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9712777777777777
+28,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9554401624945104
+28,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9471792929292929
+28,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9635429292929294
+28,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.790076306543698
+28,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9676388888888889
+29,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9594553140096618
+29,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9669376372419851
+29,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.932457839262187
+29,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9693459595959595
+29,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7863894378568291
+29,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9580833333333333
+30,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9616144049187527
+30,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9735757575757576
+30,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9632911725955203
+30,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9680858585858585
+30,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8020048309178744
+30,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9647878787878789
+31,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9570101010101011
+31,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9774368686868687
+31,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9488290513833991
+31,Random Forest,"{'max_depth': 10, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9571616161616163
+31,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7950730127360561
+31,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.001}",0.961010101010101
+32,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9669722222222223
+32,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9802053140096618
+32,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9510757575757577
+32,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9568737373737374
+32,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7951454765041721
+32,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.001}",0.9643055555555555
+33,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9647255160298638
+33,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9628467281510759
+33,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9357002635046113
+33,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9527550505050504
+33,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7939684892402283
+33,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9729924242424243
+34,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9809090909090908
+34,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9872146464646464
+34,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9710782828282829
+34,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9659015151515152
+34,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7959755160298638
+34,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9735757575757576
+35,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9647878787878789
+35,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9812146464646465
+35,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9612558190601668
+35,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9745328282828283
+35,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8150570926657883
+35,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9754545454545456
+36,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9653535353535354
+36,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9819646464646464
+36,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9738391523935002
+36,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.973929292929293
+36,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.812667435221783
+36,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9727878787878786
+37,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9671111111111111
+37,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9929924242424242
+37,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9621237373737372
+37,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9758459595959597
+37,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.8108810935441371
+37,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.976
+38,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9632154150197628
+38,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9800656565656565
+38,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9729376372419851
+38,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.9517828282828281
+38,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7814525691699604
+38,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9723257575757577
+39,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.9719823232323233
+39,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9740656565656567
+39,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9711775362318841
+39,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9586136363636365
+39,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7841293368467281
+39,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.001}",0.9675378787878788
+40,Logistic Regression,"{'C': 1000, 'l1_ratio': 1, 'solver': 'saga'}",0.9470101010101011
+40,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9713189503732982
+40,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9343737373737374
+40,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9578207070707071
+40,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7927184892402284
+40,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9643434343434343
+41,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9714545454545455
+41,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9831313131313131
+41,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9649300614844092
+41,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.9742070707070708
+41,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.8006346069389547
+41,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9787878787878789
+42,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9669090909090909
+42,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9923644049187527
+42,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9611800614844093
+42,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9724048089591569
+42,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8010984848484849
+42,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.001}",0.9687878787878788
+43,Logistic Regression,"{'C': 100, 'l1_ratio': 1, 'solver': 'saga'}",0.9572525252525252
+43,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9471338383838385
+43,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9148947079490558
+43,Random Forest,"{'max_depth': None, 'max_features': None, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9534325867369347
+43,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7928606719367588
+43,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.01}",0.9662878787878787
+44,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9583156565656565
+44,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9573535353535354
+44,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9495411725955203
+44,Random Forest,"{'max_depth': 10, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9461439393939394
+44,Gaussian Naive Bayes,{'var_smoothing': 1e-12},0.7888197189284145
+44,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9582878787878787
+45,Logistic Regression,"{'C': 1000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9772525252525253
+45,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9900025252525253
+45,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.968588383838384
+45,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9715580808080807
+45,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7984222661396574
+45,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.965030303030303
+46,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9753156565656564
+46,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9774368686868687
+46,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9620858585858585
+46,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.983901515151515
+46,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8057262845849802
+46,Neural Network (MLP),"{'alpha': 0.01, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9585479797979799
+47,Logistic Regression,"{'C': 1000, 'l1_ratio': 1, 'solver': 'saga'}",0.9732146464646465
+47,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.98225
+47,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9488366271409749
+47,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 3, 'n_estimators': 300}",0.973578282828283
+47,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.8031252744839701
+47,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9695378787878788
+48,Logistic Regression,"{'C': 10000, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9767323232323232
+48,KNN,"{'n_neighbors': 1, 'p': 2, 'weights': 'uniform'}",0.9806691919191918
+48,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9669123847167326
+48,Random Forest,"{'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 300}",0.9661262626262624
+48,Gaussian Naive Bayes,{'var_smoothing': 1e-08},0.7832674571805007
+48,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (32,), 'learning_rate_init': 0.01}",0.9762878787878788
+49,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.9626666666666667
+49,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9933745059288539
+49,KNN (k >= 3),"{'n_neighbors': 3, 'p': 1, 'weights': 'distance'}",0.9758391523935002
+49,Random Forest,"{'max_depth': 10, 'max_features': 0.5, 'min_samples_leaf': 1, 'n_estimators': 300}",0.9585505050505052
+49,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7918538647342995
+49,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (128, 64), 'learning_rate_init': 0.01}",0.9722222222222223
+50,Logistic Regression,"{'C': 100, 'l1_ratio': 0, 'solver': 'lbfgs'}",0.964121212121212
+50,KNN,"{'n_neighbors': 1, 'p': 1, 'weights': 'uniform'}",0.9911901624945104
+50,KNN (k >= 3),"{'n_neighbors': 3, 'p': 2, 'weights': 'distance'}",0.9442828282828284
+50,Random Forest,"{'max_depth': None, 'max_features': 0.5, 'min_samples_leaf': 3, 'n_estimators': 300}",0.9554570707070708
+50,Gaussian Naive Bayes,{'var_smoothing': 1e-07},0.7840601668862538
+50,Neural Network (MLP),"{'alpha': 0.0001, 'hidden_layer_sizes': (64, 32), 'learning_rate_init': 0.001}",0.9654545454545455

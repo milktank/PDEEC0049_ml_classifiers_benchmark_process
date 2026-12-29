@@ -1,0 +1,98 @@
+STAGE 3 - DATA-CENTRIC EXPERIMENTS
+================================================================================================
+50 splits (same as stages 1 and 2). Models fixed with the stage 2 hyperparameters.
+Each cell: balanced accuracy %, (difference to baseline in points, corrected p-value),
+Shading/Soiling recall %. p < 0.05 = significant difference from the baseline.
+
+BASELINE (clean data, raw features)
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Clean data                             96.3 ( +0.0,      )  92.9     96.9 ( +0.0,      )  89.8
+
+EXPERIMENT 1 - CLASS IMBALANCE
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Class weights                          96.2 ( -0.1, 0.949)  90.4     97.7 ( +0.8, 0.555)  94.6
+  Random oversampling                    96.0 ( -0.3, 0.800)  90.0     97.7 ( +0.8, 0.527)  94.6
+  SMOTE                                  95.8 ( -0.4, 0.590)  90.4     97.5 ( +0.6, 0.621)  93.4
+  Noise augmentation                     97.0 ( +0.8, 0.484)  93.4     97.4 ( +0.5, 0.657)  93.0
+
+EXPERIMENT 2 - MISSING DATA (cells removed in training and test data)
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Zero @ 5%                              92.3 ( -4.0, 0.021)  83.0     68.0 (-28.9, 0.000)  28.6
+  Mean @ 5%                              92.4 ( -3.8, 0.033)  82.6     87.3 ( -9.6, 0.002)  68.8
+  KNN imputation @ 5%                    95.5 ( -0.8, 0.348)  90.8     94.6 ( -2.3, 0.217)  82.6
+  MICE @ 5%                              94.7 ( -1.6, 0.259)  88.9     93.0 ( -3.9, 0.055)  78.3
+  RF native (no imputation) @ 5%         93.2 ( -3.1, 0.071)  84.4                             -
+  Zero @ 10%                             89.9 ( -6.3, 0.000)  76.4     53.1 (-43.8, 0.000)   8.3
+  Mean @ 10%                             89.6 ( -6.7, 0.000)  74.6     80.7 (-16.2, 0.000)  53.3
+  KNN imputation @ 10%                   93.0 ( -3.3, 0.031)  83.0     91.4 ( -5.5, 0.013)  73.1
+  MICE @ 10%                             92.9 ( -3.4, 0.055)  83.5     90.3 ( -6.6, 0.013)  73.0
+  RF native (no imputation) @ 10%        90.1 ( -6.2, 0.001)  75.5                             -
+  Zero @ 20%                             83.5 (-12.8, 0.000)  63.1     42.1 (-54.8, 0.000)   2.1
+  Mean @ 20%                             83.8 (-12.5, 0.000)  63.1     70.1 (-26.7, 0.000)  42.9
+  KNN imputation @ 20%                   88.0 ( -8.3, 0.000)  72.4     84.1 (-12.8, 0.000)  58.5
+  MICE @ 20%                             88.4 ( -7.9, 0.000)  74.8     81.3 (-15.5, 0.000)  53.6
+  RF native (no imputation) @ 20%        83.8 (-12.4, 0.000)  62.4                             -
+  Zero @ 30%                             76.4 (-19.9, 0.000)  50.1     37.5 (-59.4, 0.000)   0.8
+  Mean @ 30%                             77.5 (-18.7, 0.000)  47.6     63.8 (-33.1, 0.000)  29.7
+  KNN imputation @ 30%                   79.3 (-16.9, 0.000)  52.9     72.4 (-24.5, 0.000)  34.0
+  MICE @ 30%                             81.6 (-14.7, 0.000)  57.4     72.5 (-24.4, 0.000)  32.7
+  RF native (no imputation) @ 30%        77.6 (-18.7, 0.000)  48.4                             -
+
+EXPERIMENT 3 - SENSOR FAILURE
+ Lost at test time
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Irradiance                             91.8 ( -4.5, 0.010)  76.9     72.0 (-24.9, 0.000)   7.8
+  Temperature                            83.1 (-13.2, 0.000)  90.9     73.3 (-23.6, 0.000)  59.3
+  Voc                                    95.6 ( -0.6, 0.617)  86.8     90.6 ( -6.3, 0.003)  72.4
+  Isc                                    96.3 ( +0.1, 0.903)  92.1     81.9 (-15.0, 0.000)  77.9
+  Vmp                                    76.9 (-19.4, 0.000)  16.0     85.9 (-11.0, 0.001)  48.5
+  Imp                                    96.1 ( -0.2, 0.830)  90.9     83.3 (-13.6, 0.000)  79.7
+  Fill factor                            62.6 (-33.7, 0.000)  94.2     64.8 (-32.1, 0.000)  95.8
+  N modules                              96.3 ( -0.0, 0.993)  92.9     91.7 ( -5.2, 0.029)  69.2
+  N string                               96.3 ( +0.1, 0.737)  92.9     87.7 ( -9.2, 0.004)  61.6
+  N parallel                             96.1 ( -0.2, 0.528)  92.9     94.2 ( -2.7, 0.006)  89.7
+  Isc + Imp                              95.0 ( -1.3, 0.339)  86.7     70.5 (-26.4, 0.000)  82.6
+  Voc + Vmp                              76.7 (-19.6, 0.000)   6.8     80.0 (-16.9, 0.000)  29.3
+  N modules + N string                   96.3 ( +0.1, 0.872)  92.9     80.9 (-16.0, 0.000)  50.3
+ Removed and retrained
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Irradiance                             95.6 ( -0.6, 0.464)  90.0     95.2 ( -1.7, 0.219)  79.3
+  Temperature                            96.5 ( +0.2, 0.668)  92.5     94.3 ( -2.6, 0.144)  88.8
+  Voc                                    96.2 ( -0.0, 0.979)  92.5     97.0 ( +0.1, 0.765)  90.2
+  Isc                                    96.7 ( +0.4, 0.482)  94.2     95.0 ( -1.9, 0.158)  81.4
+  Vmp                                    96.2 ( -0.1, 0.951)  90.0     96.5 ( -0.4, 0.820)  88.0
+  Imp                                    96.3 ( +0.1, 0.907)  92.5     97.1 ( +0.2, 0.738)  91.0
+  Fill factor                            93.0 ( -3.3, 0.002)  93.4     93.6 ( -3.3, 0.162)  79.9
+  N modules                              96.5 ( +0.2, 0.521)  93.3     97.0 ( +0.1, 0.765)  90.2
+  N string                               96.4 ( +0.1, 0.875)  93.2     97.1 ( +0.2, 0.683)  90.6
+  N parallel                             96.2 ( -0.0, 0.887)  92.9     96.7 ( -0.2, 0.718)  89.0
+  Isc + Imp                              96.6 ( +0.3, 0.537)  93.4     94.9 ( -2.0, 0.183)  86.3
+  Voc + Vmp                              96.4 ( +0.1, 0.933)  93.5     96.5 ( -0.3, 0.829)  88.0
+  N modules + N string                   96.1 ( -0.1, 0.792)  92.9     96.1 ( -0.8, 0.597)  87.5
+
+EXPERIMENT 4 - PHYSICS-INFORMED FEATURES
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  Raw + physics features                 97.5 ( +1.2, 0.309)  89.7     96.1 ( -0.8, 0.703)  81.5
+  Configuration-free features            93.6 ( -2.7, 0.122)  70.4     94.1 ( -2.8, 0.125)  71.9
+
+EXPERIMENT 5a - WRONG LABELS IN THE TRAINING DATA
+                                                     Random Forest           Logistic Regression
+                                       bal.acc  (diff, p)  shading   bal.acc  (diff, p)  shading
+  5% wrong labels                        94.8 ( -1.5, 0.165)  90.4     90.7 ( -6.2, 0.041)  68.3
+  10% wrong labels                       93.4 ( -2.9, 0.096)  85.6     86.0 (-10.9, 0.001)  51.8
+  20% wrong labels                       88.7 ( -7.6, 0.002)  80.7     81.0 (-15.9, 0.000)  29.9
+
+EXPERIMENT 5b - FINDING BAD SAMPLES AUTOMATICALLY (original dataset)
+  The original dataset has 16 rows known to be invalid (removed by preprocessing)
+  Detector                                  flagged  invalid rows found
+  Label disagreement (out-of-fold)               21             0 of 16
+  Outliers (Isolation Forest per class)          34             4 of 16
+  Physics check (Voc vs temperature)             16            16 of 16
+  Full list in suspicious_samples.csv
+
