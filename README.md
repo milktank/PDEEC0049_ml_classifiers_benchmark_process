@@ -261,7 +261,6 @@ No fluxo principal, mantenha `original=True` para o dataset preparado.
 ```text
 .
 ├── kfold_classifiers_benchmark.py  # benchmark principal
-├── smote_benchmark.py              # benchmark complementar
 ├── requirements.txt
 ├── fault_data.csv
 ├── fault_data_higienizado.csv
