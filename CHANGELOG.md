@@ -2,7 +2,58 @@
 
 Registo das principais alterações ao benchmark. A comparação com a versão
 preliminar considera o script `Preliminary_holdout_kfold.py` fornecido com o
-projeto.
+projeto. As entradas anteriores à consolidação de 30/12 descrevem o
+estado histórico de cada etapa, não o protocolo principal atual.
+
+## [Unreleased] - 2026-12-30 — Consolidação do benchmark principal
+
+### Adicionado
+
+- Repeated Stratified K-Fold com 5 folds × 10 repetições (50 splits).
+  `repeated_kfold()` mantém `split_id`, `repeat_id`, `fold_id` e
+  `source_id` numa tabela única, exportada em
+  `kfold_splits_YYYYMMDD_HHMMSS.csv` e reutilizada em todas as condições.
+- MLP como quinto classificador, além de LR, RF, kNN e Gaussian Naive Bayes.
+- Parâmetro `class_weight` em `compare_classifiers()`, aplicado a LR e RF,
+  com avaliação própria de `class_weight="balanced"` no `main()`.
+- Parâmetro `expansion` em `compare_classifiers()` e funções
+  `zeroout_train_expansion()`, `gaussian_noise_expansion()` e
+  `smote_expansion()`, independentes entre si e aplicadas apenas ao treino:
+  Zero-out com duas réplicas por linha; ruído gaussiano de 5 % nas sete
+  features medidas e SMOTE por interpolação, ambos balanceando as classes
+  até à maioritária.
+- Dois dicionários de configuração, `DEFAULT_HYPERPARAMS` e
+  `OPT_HYPERPARAMS`, passados explicitamente por `hyperparams` a
+  `compare_classifiers()`, com a indicação `hyperparams_name`.
+  Os valores são fixos durante os 50 splits; a versão principal não
+  executa uma nova pesquisa de hiperparâmetros.
+
+### Alterado
+
+- Preservada a estrutura de `main()`: o dataset é preparado uma única vez;
+  baseline, class weights e cada expansão são avaliados separadamente,
+  utilizando os mesmos splits e os mesmos hiperparâmetros dentro de cada
+  configuração.
+- O protocolo usa exclusivamente o dataset higienizado e remove os
+  metadados das features antes do ajuste. As expansões são geradas com
+  semente dependente do split, sem utilizar dados de validação.
+- A configuração de Regressão Logística passa a usar `penalty="l2"` e
+  `solver="lbfgs"` sem `l1_ratio`, evitando o aviso de parâmetro inaplicável.
+- `StandardScaler` é aplicado dentro do pipeline de LR, RF, kNN e MLP;
+  o Gaussian Naive Bayes não utiliza normalização.
+- O relatório anteriormente denominado “original” passa a chamar-se
+  “baseline”, identificando a condição sem augmentation. São produzidos
+  dez relatórios individuais com sufixos `default` e `opt` e um
+  `kfold_results_whole_YYYYMMDD_HHMMSS.txt` que agrega todos, incluindo
+  os baselines.
+- As métricas passam a ser resumidas nos 50 splits; as matrizes de confusão
+  e os classification reports agregam as previsões das 10 repetições.
+- Atualizada a documentação para distinguir o benchmark principal da
+  implementação complementar `smote_benchmark.py`. A configuração
+  otimizada é baseada na versão RC, mas não equivale a repetir a sua
+  pesquisa aninhada nem garante os mesmos resultados.
+- A interface `zeroout_expansion()` permanece para compatibilidade com
+  datasets pré-expandidos.
 
 ## [Unreleased] - Protocolo único de Data Augmentation
 

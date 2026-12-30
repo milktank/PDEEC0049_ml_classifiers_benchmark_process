@@ -22,7 +22,7 @@ expansion é uma função aplicada ao treino de cada fold.
 """
 
 from pathlib import Path
-from typing import Callable, Optional, Tuple
+from typing import Callable, Mapping, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -60,12 +60,18 @@ ExpansionFunction = Callable[
     [pd.DataFrame, np.ndarray, int],
     Tuple[pd.DataFrame, np.ndarray],
 ]
+ModelHyperparameters = Mapping[str, Mapping[str, object]]
 DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
-OUTPUT_PATH_ORIGINAL = Path(__file__).with_name("kfold_results_original.txt").with_name(f"kfold_results_original{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
-OUTPUT_PATH_ZEROOUT = Path(__file__).with_name(f"kfold_results_zeroout{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
-OUTPUT_PATH_GAUSSIAN = Path(__file__).with_name(f"kfold_results_gaussian{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
-OUTPUT_PATH_SMOTE = Path(__file__).with_name(f"kfold_results_smote{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
-OUTPUT_PATH_CLASS_WEIGHTS = Path(__file__).with_name(f"kfold_results_class_weights{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_BASELINE_DEFAULT = Path(__file__).with_name(f"kfold_results_baseline_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_BASELINE_OPT = Path(__file__).with_name(f"kfold_results_baseline_opt{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_ZEROOUT_DEFAULT = Path(__file__).with_name(f"kfold_results_zeroout_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_ZEROOUT_OPT = Path(__file__).with_name(f"kfold_results_zeroout_opt{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_GAUSSIAN_DEFAULT = Path(__file__).with_name(f"kfold_results_gaussian_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_GAUSSIAN_OPT = Path(__file__).with_name(f"kfold_results_gaussian_opt{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SMOTE_DEFAULT = Path(__file__).with_name(f"kfold_results_smote_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SMOTE_OPT = Path(__file__).with_name(f"kfold_results_smote_opt{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_CLASS_WEIGHTS_DEFAULT = Path(__file__).with_name(f"kfold_results_class_weights_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_CLASS_WEIGHTS_OPT = Path(__file__).with_name(f"kfold_results_class_weights_opt{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_WHOLE = Path(__file__).with_name(f"kfold_results_whole{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_SPLITS = Path(__file__).with_name("kfold_splits.txt").with_name(f"kfold_splits{datetime.now().strftime('_%Y%m%d_%H%M%S')}.csv")
 
@@ -390,20 +396,73 @@ def repeated_kfold(dataset, stratified=True, k=5, n_repeats=N_REPEATS):
 # Configuração individual de cada classificador
 # ---------------------------------------------------------
 
+DEFAULT_HYPERPARAMS = {
+    "Logistic Regression": {
+        "C": 1.0,
+        "penalty": "l2",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+    },
+    "Random Forest": {
+        "n_estimators": 100,
+        "max_depth": None,
+        "max_features": "sqrt",
+        "min_samples_leaf": 1,
+    },
+    "KNN": {
+        "n_neighbors": 5,
+        "p": 2,
+        "weights": "uniform",
+    },
+    "Gaussian Naive Bayes": {
+        "var_smoothing": 1e-9,
+    },
+    "Neural Network (MLP)": {
+        "hidden_layer_sizes": (64, 32),
+        "alpha": 0.0001,
+        "learning_rate_init": 0.001,
+        "max_iter": 2000,
+    },
+}
+
+OPT_HYPERPARAMS = {
+    "Logistic Regression": {
+        "C": 100,
+        "penalty": "l2",
+        "solver": "lbfgs",
+        "max_iter": 5000,
+    },
+    "Random Forest": {
+        "n_estimators": 300,
+        "max_depth": None,
+        "max_features": "sqrt",
+        "min_samples_leaf": 1,
+    },
+    "KNN": {
+        "n_neighbors": 1,
+        "p": 1,
+        "weights": "uniform",
+    },
+    "Gaussian Naive Bayes": {
+        "var_smoothing": 1e-8,
+    },
+    "Neural Network (MLP)": {
+        "hidden_layer_sizes": (32,),
+        "alpha": 0.0001,
+        "learning_rate_init": 0.01,
+        "max_iter": 2000,
+    },
+}
+
+
 class LogisticRegressionModel:
     """Configura Logistic Regression, incluindo a normalização dos dados."""
 
     @staticmethod
-    def build(max_iter=5000, class_weight=None):
+    def build(hyperparams: Mapping[str, object], class_weight=None):
         return make_pipeline(
             StandardScaler(),
-            LogisticRegression(
-                C=100,
-                l1_ratio=0,
-                solver="lbfgs",
-                max_iter=max_iter,
-                class_weight=class_weight,
-            ),
+            LogisticRegression(**dict(hyperparams), class_weight=class_weight),
         )
 
 
@@ -411,15 +470,12 @@ class RandomForestModel:
     """Configura o classificador Random Forest."""
 
     @staticmethod
-    def build(random_state=RANDOM_STATE, class_weight=None):
+    def build(hyperparams: Mapping[str, object], class_weight=None):
         return make_pipeline(
             StandardScaler(),
             RandomForestClassifier(
-                n_estimators=300,
-                max_depth=None,
-                max_features="sqrt",
-                min_samples_leaf=1,
-                random_state=random_state,
+                **dict(hyperparams),
+                random_state=RANDOM_STATE,
                 class_weight=class_weight,
                 n_jobs=-1,
             ),
@@ -430,14 +486,10 @@ class KNNModel:
     """Configura kNN, incluindo a normalização dos dados."""
 
     @staticmethod
-    def build(n_neighbors=1):
+    def build(hyperparams: Mapping[str, object]):
         return make_pipeline(
             StandardScaler(),
-            KNeighborsClassifier(
-                n_neighbors=n_neighbors,
-                p=1,
-                weights="uniform",
-            ),
+            KNeighborsClassifier(**dict(hyperparams)),
         )
 
 
@@ -445,37 +497,39 @@ class GaussianNBModel:
     """Configura o classificador Gaussian Naive Bayes."""
 
     @staticmethod
-    def build():
-        return GaussianNB(var_smoothing=1e-8)
+    def build(hyperparams: Mapping[str, object]):
+        return GaussianNB(**dict(hyperparams))
 
 
 class MLPModel:
     """Configura o MLP com os parâmetros ajustados no RC."""
 
     @staticmethod
-    def build():
+    def build(hyperparams: Mapping[str, object]):
         return make_pipeline(
             StandardScaler(),
-            MLPClassifier(
-                hidden_layer_sizes=(32,),
-                alpha=0.0001,
-                learning_rate_init=0.01,
-                max_iter=2000,
-                random_state=RANDOM_STATE,
-            ),
+            MLPClassifier(**dict(hyperparams), random_state=RANDOM_STATE),
         )
 
 
-def _modelos(class_weight=None):
+def _modelos(hyperparams: ModelHyperparameters, class_weight=None):
     """Reúne os classificadores; class_weight aplica-se a LR e Random Forest."""
     return {
         "Logistic Regression": LogisticRegressionModel.build(
-            class_weight=class_weight
+            hyperparams["Logistic Regression"],
+            class_weight=class_weight,
         ),
-        "Random Forest": RandomForestModel.build(class_weight=class_weight),
-        "KNN": KNNModel.build(),
-        "Gaussian Naive Bayes": GaussianNBModel.build(),
-        "Neural Network (MLP)": MLPModel.build(),
+        "Random Forest": RandomForestModel.build(
+            hyperparams["Random Forest"],
+            class_weight=class_weight,
+        ),
+        "KNN": KNNModel.build(hyperparams["KNN"]),
+        "Gaussian Naive Bayes": GaussianNBModel.build(
+            hyperparams["Gaussian Naive Bayes"]
+        ),
+        "Neural Network (MLP)": MLPModel.build(
+            hyperparams["Neural Network (MLP)"]
+        ),
     }
 
 
@@ -499,6 +553,8 @@ def compare_classifiers(
     n_repeats=N_REPEATS,
     split_metadata: Optional[pd.DataFrame] = None,
     model_names: Optional[Tuple[str, ...]] = None,
+    hyperparams: Optional[ModelHyperparameters] = None,
+    hyperparams_name="opt",
 ):
     """Retorna texto de resultados de repeated K-Fold, sem imprimir.
 
@@ -510,6 +566,7 @@ def compare_classifiers(
     KNN, Gaussian Naive Bayes e MLP não suportam esse parâmetro.
     expansion, quando fornecida, é aplicada apenas ao treino de cada split.
     model_names permite avaliar um subconjunto dos classificadores.
+    hyperparams define os parâmetros usados por cada classificador.
     """
     
     X, y = _get_xy(dataset)
@@ -517,7 +574,15 @@ def compare_classifiers(
 
     if expansion is not None and not callable(expansion):
         raise TypeError("expansion deve ser uma função ou None.")
-    model_prototypes = _modelos(class_weight=class_weight)
+    if hyperparams is None:
+        hyperparams = OPT_HYPERPARAMS
+    if hyperparams_name not in {"default", "opt"}:
+        raise ValueError("hyperparams_name deve ser 'default' ou 'opt'.")
+    if set(hyperparams) != set(OPT_HYPERPARAMS):
+        raise ValueError(
+            "hyperparams deve conter configurações para todos os classificadores."
+        )
+    model_prototypes = _modelos(hyperparams, class_weight=class_weight)
     if model_names is not None:
         if not model_names or len(set(model_names)) != len(model_names):
             raise ValueError("model_names deve conter nomes únicos de classificadores.")
@@ -658,6 +723,9 @@ def compare_classifiers(
         report_title += f" - {expansion_title}"
     elif class_weight is not None:
         report_title += " - CLASS WEIGHTS"
+    elif original:
+        report_title += " - BASELINE"
+    report_title += f" - {hyperparams_name.upper()}"
     lines = [
         report_title,
         datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -671,6 +739,7 @@ def compare_classifiers(
         f"Repeated splits: {len(splits)} ({k} folds x {n_repeats} repeats)",
         f"Random state: {RANDOM_STATE}",
         f"Class weight: {class_weight}",
+        f"Hyperparameters: {hyperparams_name}",
         f"Class labels (confusion matrix order): {labels.tolist()}",
     ]
 
@@ -761,18 +830,37 @@ def main():
     )
     split_metadata.to_csv(OUTPUT_PATH_SPLITS, index=False)
 
-    # Execução do benchmark.
-    report = compare_classifiers(
+    # Baseline: sem augmentation, primeiro com parâmetros default e depois opt.
+    #roda com hyperparams default para Random Forest e Logistic Regression, sem class_weight.
+    report_baseline_default = compare_classifiers(
         dataset,
         stratified=True,
         k=N_FOLDS,
         original=True,
         n_repeats=N_REPEATS,
         split_metadata=split_metadata,
+        hyperparams=DEFAULT_HYPERPARAMS,
+        hyperparams_name="default",
     )
-    OUTPUT_PATH_ORIGINAL.write_text(report, encoding="utf-8")
+    OUTPUT_PATH_BASELINE_DEFAULT.write_text(
+        report_baseline_default, encoding="utf-8"
+    )
 
-    report_class_weights = compare_classifiers(
+    #roda com hyperparams otimizados para Random Forest e Logistic Regression, sem class_weight.
+    report_baseline_opt = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        original=True,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        hyperparams=OPT_HYPERPARAMS,
+        hyperparams_name="opt",
+    )
+    OUTPUT_PATH_BASELINE_OPT.write_text(report_baseline_opt, encoding="utf-8")
+
+    #roda com hyperparams default e opt, com class_weight="balanced" para LR e RF.
+    report_class_weights_default = compare_classifiers(
         dataset,
         stratified=True,
         k=N_FOLDS,
@@ -780,52 +868,134 @@ def main():
         n_repeats=N_REPEATS,
         split_metadata=split_metadata,
         model_names=("Random Forest", "Logistic Regression"),
+        hyperparams=DEFAULT_HYPERPARAMS,
+        hyperparams_name="default",
     )
-    print(report_class_weights, end="")
-    OUTPUT_PATH_CLASS_WEIGHTS.write_text(report_class_weights, encoding="utf-8")
+    print(report_class_weights_default, end="")
+    OUTPUT_PATH_CLASS_WEIGHTS_DEFAULT.write_text(
+        report_class_weights_default, encoding="utf-8"
+    )
+
+    #roda com hyperparams otimizados para Random Forest e Logistic Regression, com class_weight="balanced"
+    report_class_weights_opt = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        class_weight="balanced",
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        model_names=("Random Forest", "Logistic Regression"),
+        hyperparams=OPT_HYPERPARAMS,
+        hyperparams_name="opt",
+    )
+    print(report_class_weights_opt, end="")
+    OUTPUT_PATH_CLASS_WEIGHTS_OPT.write_text(
+        report_class_weights_opt, encoding="utf-8"
+    )
 
     # A expansão é aplicada apenas ao treino de cada fold.
-    report_zeroout = compare_classifiers(
+    #roda com hyperparams default e opt, com expansão zero-out.
+    report_zeroout_default = compare_classifiers(
         dataset,
         stratified=True,
         k=N_FOLDS,
         n_repeats=N_REPEATS,
         split_metadata=split_metadata,
         expansion=zeroout_train_expansion,
+        hyperparams=DEFAULT_HYPERPARAMS,
+        hyperparams_name="default",
+    )
+    print(report_zeroout_default, end="")
+    OUTPUT_PATH_ZEROOUT_DEFAULT.write_text(
+        report_zeroout_default, encoding="utf-8"
     )
 
-    print(report_zeroout, end="")
+    #roda com hyperparams otimizados para Random Forest e Logistic Regression, com expansão zero-out.
+    report_zeroout_opt = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=zeroout_train_expansion,
+        hyperparams=OPT_HYPERPARAMS,
+        hyperparams_name="opt",
+    )
+    print(report_zeroout_opt, end="")
+    OUTPUT_PATH_ZEROOUT_OPT.write_text(report_zeroout_opt, encoding="utf-8")
 
-    OUTPUT_PATH_ZEROOUT.write_text(report_zeroout, encoding="utf-8")
-
-    report_gaussian = compare_classifiers(
+    #roda com hyperparams default e opt, com expansão gaussian noise.
+    report_gaussian_default = compare_classifiers(
         dataset,
         stratified=True,
         k=N_FOLDS,
         n_repeats=N_REPEATS,
         split_metadata=split_metadata,
         expansion=gaussian_noise_expansion,
+        hyperparams=DEFAULT_HYPERPARAMS,
+        hyperparams_name="default",
     )
-    print(report_gaussian, end="")
-    OUTPUT_PATH_GAUSSIAN.write_text(report_gaussian, encoding="utf-8")
+    print(report_gaussian_default, end="")
+    OUTPUT_PATH_GAUSSIAN_DEFAULT.write_text(
+        report_gaussian_default, encoding="utf-8"
+    )
+    
+    #roda com hyperparams otimizados para Random Forest e Logistic Regression, com expansão gaussian noise.
+    report_gaussian_opt = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=gaussian_noise_expansion,
+        hyperparams=OPT_HYPERPARAMS,
+        hyperparams_name="opt",
+    )
+    print(report_gaussian_opt, end="")
+    OUTPUT_PATH_GAUSSIAN_OPT.write_text(report_gaussian_opt, encoding="utf-8")
 
-    report_smote = compare_classifiers(
+    #roda com hyperparams default e opt, com expansão smote.
+    report_smote_default = compare_classifiers(
         dataset,
         stratified=True,
         k=N_FOLDS,
         n_repeats=N_REPEATS,
         split_metadata=split_metadata,
         expansion=smote_expansion,
+        hyperparams=DEFAULT_HYPERPARAMS,
+        hyperparams_name="default",
     )
-    print(report_smote, end="")
-    OUTPUT_PATH_SMOTE.write_text(report_smote, encoding="utf-8")
+    print(report_smote_default, end="")
+    OUTPUT_PATH_SMOTE_DEFAULT.write_text(
+        report_smote_default, encoding="utf-8"
+    )
+
+    #roda com hyperparams otimizados para Random Forest e Logistic Regression, com expansão smote.
+    report_smote_opt = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=smote_expansion,
+        hyperparams=OPT_HYPERPARAMS,
+        hyperparams_name="opt",
+    )
+    print(report_smote_opt, end="")
+    OUTPUT_PATH_SMOTE_OPT.write_text(report_smote_opt, encoding="utf-8")
 
     whole_report = "\n".join(
         [
-            report_class_weights.rstrip(),
-            report_zeroout.rstrip(),
-            report_gaussian.rstrip(),
-            report_smote.rstrip(),
+            report_baseline_default.rstrip(),
+            report_baseline_opt.rstrip(),
+            report_class_weights_default.rstrip(),
+            report_class_weights_opt.rstrip(),
+            report_zeroout_default.rstrip(),
+            report_zeroout_opt.rstrip(),
+            report_gaussian_default.rstrip(),
+            report_gaussian_opt.rstrip(),
+            report_smote_default.rstrip(),
+            report_smote_opt.rstrip(),
         ]
     ) + "\n"
     OUTPUT_PATH_WHOLE.write_text(whole_report, encoding="utf-8")
