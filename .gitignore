@@ -4,3 +4,5 @@ kfold_results*.txt
 smote_results*.txt
 __pycache__/
 .pytest_cache/
+kfold_results*.csv
+kfold_splits_*.csv

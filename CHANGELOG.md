@@ -4,6 +4,23 @@ Registo das principais alterações ao benchmark. A comparação com a versão
 preliminar considera o script `Preliminary_holdout_kfold.py` fornecido com o
 projeto.
 
+## [Unreleased] - Experiências do artigo num único programa
+
+### Adicionado
+
+- Experiências da `RC_version` no ciclo de `kfold_classifiers_benchmark.py`:
+  dataset original, nested cross-validation, dados em falta, falha de sensores,
+  features físicas, etiquetas erradas e análises complementares.
+- Hiperparâmetros `default`, `tuned` ou `search` em cada classificador.
+- `clean_dataset()`, que reproduz `fault_data_higienizado.csv`.
+- Resultados por split em CSV, teste t corrigido e ajuste de Holm.
+- Opções `--only`, `--quick` e `--list`, e testes do ciclo comum.
+
+### Alterado
+
+- Um relatório por experiência, em vez de um por técnica.
+- `test_size`, que não era usado, saiu de `compare_classifiers()`.
+
 ## [Unreleased] - Protocolo único de Data Augmentation
 
 ### Adicionado
