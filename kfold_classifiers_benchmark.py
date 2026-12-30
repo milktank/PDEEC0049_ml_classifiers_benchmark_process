@@ -8,26 +8,40 @@ Execução:
 
 Funções públicas:
     kfold(dataset, stratified=True, k=5)
-    compare_classifiers(dataset, stratified=True, test_size=0.20, k=5)
+    repeated_kfold(dataset, stratified=True, k=5, n_repeats=10)
+    compare_classifiers(dataset, stratified=True, test_size=0.20, k=5,
+                        class_weight=None, expansion=None)
+    zeroout_train_expansion(X_train, y_train, random_state=RANDOM_STATE)
+    gaussian_noise_expansion(X_train, y_train, random_state=RANDOM_STATE)
+    smote_expansion(X_train, y_train, random_state=RANDOM_STATE)
 
 O argumento dataset é a tupla (X, y), em que X pode ser um DataFrame
 pandas ou uma matriz NumPy, e y é uma Series ou vetor de classes.
+class_weight é usado por Logistic Regression e Random Forest.
+expansion é uma função aplicada ao treino de cada fold.
 """
 
 from pathlib import Path
+from typing import Callable, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 from datetime import *
 
 from sklearn.base import clone
-from sklearn.model_selection import train_test_split, KFold, StratifiedKFold
+from sklearn.model_selection import (
+    KFold,
+    RepeatedKFold,
+    RepeatedStratifiedKFold,
+    StratifiedKFold,
+)
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.neighbors import KNeighborsClassifier
+from sklearn.neighbors import KNeighborsClassifier, NearestNeighbors
 from sklearn.naive_bayes import GaussianNB
+from sklearn.neural_network import MLPClassifier
 from sklearn.metrics import (
     accuracy_score,
     f1_score,
@@ -38,9 +52,22 @@ from sklearn.metrics import (
 )
 
 RANDOM_STATE = 42
+N_FOLDS = 5
+N_REPEATS = 10
+GAUSSIAN_NOISE_LEVEL = 0.05
+CONTINUOUS_FEATURE_COUNT = 7
+ExpansionFunction = Callable[
+    [pd.DataFrame, np.ndarray, int],
+    Tuple[pd.DataFrame, np.ndarray],
+]
 DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
 OUTPUT_PATH_ORIGINAL = Path(__file__).with_name("kfold_results_original.txt").with_name(f"kfold_results_original{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
-OUTPUT_PATH_ZEROOUT = Path(__file__).with_name("kfold_results_zeroout.txt").with_name(f"kfold_results_zeroout{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_ZEROOUT = Path(__file__).with_name(f"kfold_results_zeroout{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_GAUSSIAN = Path(__file__).with_name(f"kfold_results_gaussian{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SMOTE = Path(__file__).with_name(f"kfold_results_smote{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_CLASS_WEIGHTS = Path(__file__).with_name(f"kfold_results_class_weights{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_WHOLE = Path(__file__).with_name(f"kfold_results_whole{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SPLITS = Path(__file__).with_name("kfold_splits.txt").with_name(f"kfold_splits{datetime.now().strftime('_%Y%m%d_%H%M%S')}.csv")
 
 def _get_xy(dataset):
     """Valida e extrai (X, y), sem modificar os dados fornecidos."""
@@ -58,11 +85,10 @@ def _get_xy(dataset):
 
 def prepare_dataset(dataset, stratified=True, k=5):
     """
-    Prepara o dataset para o benchmark, persistindo
-    a segmentação produzida pelo K-Fold.
+    Prepara o dataset e atribui source_id e metadado fold_id legado.
 
-    Retorna:
-        (X_prepared, y)
+    As repetições usadas pelo benchmark são guardadas separadamente por
+    repeated_kfold() em metadados split_id/repeat_id/fold_id/source_id.
     """
     X, y = _get_xy(dataset)
 
@@ -74,10 +100,10 @@ def prepare_dataset(dataset, stratified=True, k=5):
     # Identificador único de cada observação.
     X_prepared["source_id"] = np.arange(len(y))
 
-    # Inicialização do identificador do fold.
+    # Mantido para compatibilidade com datasets expandidos anteriormente.
     X_prepared["fold_id"] = -1
 
-    # Persiste a segmentação produzida pela biblioteca.
+    # Guarda a primeira partição no metadado legado.
     for fold_id, (_, val_idx) in enumerate(splits, start=1):
 
         X_prepared.loc[val_idx, "fold_id"] = fold_id
@@ -86,20 +112,140 @@ def prepare_dataset(dataset, stratified=True, k=5):
 
 
 
+def zeroout_train_expansion(
+    X_train,
+    y_train,
+    random_state=RANDOM_STATE,
+    replication_factor=2,
+):
+    """Cria réplicas Zero-out exclusivamente a partir do treino de um fold."""
+    X = pd.DataFrame(X_train).copy().reset_index(drop=True)
+    y = np.asarray(y_train)
+
+    if len(X) != len(y):
+        raise ValueError("X_train e y_train precisam ter a mesma quantidade de amostras.")
+
+    if (
+        isinstance(replication_factor, bool)
+        or not isinstance(replication_factor, (int, np.integer))
+        or replication_factor < 0
+    ):
+        raise ValueError("replication_factor deve ser inteiro >= 0.")
+
+    rng = np.random.default_rng(random_state)
+    X_expanded = [X]
+    y_expanded = [y.copy()]
+    selected_features = []
+
+    for _, row in X.iterrows():
+        eligible = [
+            col for col in X.columns
+            if pd.notna(row[col]) and row[col] != 0
+        ]
+        if len(eligible) < replication_factor:
+            raise ValueError(
+                f"Features elegíveis insuficientes para a amostra "
+                f"de treino na posição {len(selected_features)}."
+            )
+        selected_features.append(
+            rng.choice(eligible, size=replication_factor, replace=False)
+        )
+
+    for replica_id in range(1, replication_factor + 1):
+        X_replica = X.copy()
+        for idx, features in enumerate(selected_features):
+            X_replica.at[idx, features[replica_id - 1]] = 0
+        X_expanded.append(X_replica)
+        y_expanded.append(y.copy())
+
+    return pd.concat(X_expanded, ignore_index=True), np.concatenate(y_expanded)
+
+
+def gaussian_noise_expansion(X_train, y_train, random_state=RANDOM_STATE):
+    """Balance classes with 5% Gaussian noise on the seven measured features."""
+    X = pd.DataFrame(X_train).copy().reset_index(drop=True)
+    y = np.asarray(y_train)
+
+    if len(X) != len(y):
+        raise ValueError("X_train e y_train precisam ter a mesma quantidade de amostras.")
+    if X.shape[1] != 10:
+        raise ValueError("Gaussian noise requer as 10 features na ordem do dataset RC.")
+
+    X_values = X.to_numpy(dtype=float)
+    largest = np.unique(y, return_counts=True)[1].max()
+    noise_sd = GAUSSIAN_NOISE_LEVEL * X_values.std(axis=0)
+    noise_sd[CONTINUOUS_FEATURE_COUNT:] = 0
+    rng = np.random.default_rng(random_state)
+    X_expanded, y_expanded = [X_values], [y.copy()]
+
+    for label in np.unique(y):
+        X_class = X_values[y == label]
+        needed = largest - len(X_class)
+        if needed <= 0:
+            continue
+
+        selected = rng.integers(0, len(X_class), size=needed)
+        noise = rng.normal(0, 1, (needed, X.shape[1])) * noise_sd
+        X_expanded.append(X_class[selected] + noise)
+        y_expanded.append(np.full(needed, label, dtype=y.dtype))
+
+    expanded_X = np.vstack(X_expanded)
+    return pd.DataFrame(expanded_X, columns=X.columns), np.concatenate(y_expanded)
+
+
+def smote_expansion(X_train, y_train, random_state=RANDOM_STATE):
+    """Balance classes with the RC's SMOTE interpolation and scaled neighbors."""
+    X = pd.DataFrame(X_train).copy().reset_index(drop=True)
+    y = np.asarray(y_train)
+
+    if len(X) != len(y):
+        raise ValueError("X_train e y_train precisam ter a mesma quantidade de amostras.")
+
+    X_values = X.to_numpy(dtype=float)
+    largest = np.unique(y, return_counts=True)[1].max()
+    scaler = StandardScaler().fit(X_values)
+    X_scaled = scaler.transform(X_values)
+    rng = np.random.default_rng(random_state)
+    X_expanded, y_expanded = [X_values], [y.copy()]
+
+    for label in np.unique(y):
+        X_class = X_values[y == label]
+        X_class_scaled = X_scaled[y == label]
+        needed = largest - len(X_class)
+        if needed <= 0:
+            continue
+
+        k_neighbors = min(5, len(X_class) - 1)
+        if k_neighbors < 1:
+            raise ValueError(
+                f"SMOTE requer ao menos duas amostras na classe {label} do treino."
+            )
+
+        neighbors = NearestNeighbors(n_neighbors=k_neighbors + 1).fit(
+            X_class_scaled
+        )
+        neighbor_indices = neighbors.kneighbors(
+            X_class_scaled, return_distance=False
+        )
+        selected = rng.integers(0, len(X_class), size=needed)
+        partner_indices = neighbor_indices[
+            selected,
+            rng.integers(1, k_neighbors + 1, size=needed),
+        ]
+        gaps = rng.random((needed, 1))
+        synthetic = X_class[selected] + gaps * (
+            X_class[partner_indices] - X_class[selected]
+        )
+        X_expanded.append(synthetic)
+        y_expanded.append(np.full(needed, label, dtype=y.dtype))
+
+    expanded_X = np.vstack(X_expanded)
+    return pd.DataFrame(expanded_X, columns=X.columns), np.concatenate(y_expanded)
+
+
 def zeroout_expansion(dataset, replication_factor=2,
                       random_state=RANDOM_STATE):
-    """
-    Expande o dataset utilizando Zero-out Noise.
-
-    Cada réplica:
-        - Preserva a classe original;
-        - Preserva source_id e fold_id;
-        - Recebe um replica_id;
-        - Tem uma feature substituída por zero.
-
-    Retorna:
-        (X_expanded, y_expanded)
-    """
+    """Expande um dataset preparado, preservando metadados para compatibilidade."""
     X, y = _get_xy(dataset)
 
     X = X.copy().reset_index(drop=True)
@@ -110,71 +256,26 @@ def zeroout_expansion(dataset, replication_factor=2,
     if "replica_id" in X.columns:
         raise ValueError("O dataset já passou pela expansão.")
 
-    if (
-        isinstance(replication_factor, bool)
-        or not isinstance(replication_factor, (int, np.integer))
-        or replication_factor < 0
-    ):
-        raise ValueError("replication_factor deve ser inteiro >= 0.")
-
-    rng = np.random.default_rng(random_state)
-
-    # Identifica exclusivamente as features do modelo.
     feature_columns = [
         col for col in X.columns
         if col not in ["source_id", "fold_id"]
     ]
-
-    # Identifica as observações originais.
-    X["replica_id"] = 0
-
-    X_expanded = [X]
-    y_expanded = [y.copy()]
-
-    # Seleciona features distintas e originalmente
-    # diferentes de zero para cada observação.
-    selected_features = []
-
-    for _, row in X.iterrows():
-
-        eligible = [
-            col for col in feature_columns
-            if pd.notna(row[col]) and row[col] != 0
-        ]
-
-        if len(eligible) < replication_factor:
-            raise ValueError(
-                f"Features elegíveis insuficientes para "
-                f"source_id={row['source_id']}."
-            )
-
-        selected_features.append(
-            rng.choice(
-                eligible,
-                size=replication_factor,
-                replace=False
-            )
-        )
-
-    # Geração das réplicas.
-    for replica_id in range(1, replication_factor + 1):
-
-        X_replica = X.copy()
-
-        X_replica["replica_id"] = replica_id
-
-        for idx, features in enumerate(selected_features):
-
-            feature = features[replica_id - 1]
-
-            X_replica.at[idx, feature] = 0
-
-        X_expanded.append(X_replica)
-        y_expanded.append(y.copy())
-
+    X_features, y_expanded = zeroout_train_expansion(
+        X[feature_columns],
+        y,
+        random_state=random_state,
+        replication_factor=replication_factor,
+    )
+    metadata = pd.concat(
+        [
+            X[["source_id", "fold_id"]].assign(replica_id=replica_id)
+            for replica_id in range(replication_factor + 1)
+        ],
+        ignore_index=True,
+    )
     return (
-        pd.concat(X_expanded, ignore_index=True),
-        np.concatenate(y_expanded)
+        pd.concat([X_features.reset_index(drop=True), metadata], axis=1),
+        y_expanded,
     )
 
 
@@ -208,6 +309,83 @@ def kfold(dataset, stratified=True, k=5):
     return list(splitter.split(X))
 
 
+def repeated_kfold(dataset, stratified=True, k=5, n_repeats=N_REPEATS):
+    """Cria metadados de validação repetida, compatíveis com o protocolo RC."""
+    X, y = _get_xy(dataset)
+    if not isinstance(X, pd.DataFrame) or "source_id" not in X.columns:
+        raise ValueError("Execute prepare_dataset() antes de criar repeated K-Fold.")
+    if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or k < 2:
+        raise ValueError("k deve ser um inteiro >= 2.")
+    if (
+        isinstance(n_repeats, bool)
+        or not isinstance(n_repeats, (int, np.integer))
+        or n_repeats < 1
+    ):
+        raise ValueError("n_repeats deve ser um inteiro >= 1.")
+
+    X = X.reset_index(drop=True)
+    original_rows = (
+        X["replica_id"].eq(0).to_numpy()
+        if "replica_id" in X.columns
+        else np.ones(len(X), dtype=bool)
+    )
+    base = X.loc[original_rows].copy()
+    base["target"] = y[original_rows]
+    inconsistent_targets = base.groupby("source_id")["target"].nunique()
+    if (inconsistent_targets > 1).any():
+        raise ValueError("Cada source_id deve corresponder a uma única classe.")
+    base = base.drop_duplicates("source_id", keep="first")
+    base_indices = base.index.to_numpy()
+    base_source_ids = base["source_id"].to_numpy()
+    feature_columns = [
+        column for column in X.columns
+        if column not in {"source_id", "fold_id", "replica_id"}
+    ]
+    base_X = X.loc[base_indices, feature_columns]
+    base_y = y[base_indices]
+
+    if k > len(base_y):
+        raise ValueError("k não pode exceder a quantidade de observações originais.")
+    if stratified:
+        _, counts = np.unique(base_y, return_counts=True)
+        if k > counts.min():
+            raise ValueError(
+                f"k={k} excede as {counts.min()} observações "
+                "da classe minoritária."
+            )
+        splitter = RepeatedStratifiedKFold(
+            n_splits=k,
+            n_repeats=n_repeats,
+            random_state=RANDOM_STATE,
+        )
+        index_splits = splitter.split(base_X, base_y)
+    else:
+        splitter = RepeatedKFold(
+            n_splits=k,
+            n_repeats=n_repeats,
+            random_state=RANDOM_STATE,
+        )
+        index_splits = splitter.split(base_X)
+
+    split_rows = []
+    for split_id, (_, val_idx) in enumerate(index_splits, start=1):
+        repeat_id = (split_id - 1) // k + 1
+        fold_id = (split_id - 1) % k + 1
+        split_rows.extend(
+            {
+                "split_id": split_id,
+                "repeat_id": repeat_id,
+                "fold_id": fold_id,
+                "source_id": source_id,
+            }
+            for source_id in base_source_ids[val_idx]
+        )
+    return pd.DataFrame(
+        split_rows,
+        columns=["split_id", "repeat_id", "fold_id", "source_id"],
+    )
+
+
 # ---------------------------------------------------------
 # Configuração individual de cada classificador
 # ---------------------------------------------------------
@@ -216,10 +394,16 @@ class LogisticRegressionModel:
     """Configura Logistic Regression, incluindo a normalização dos dados."""
 
     @staticmethod
-    def build(max_iter=2000):
+    def build(max_iter=5000, class_weight=None):
         return make_pipeline(
             StandardScaler(),
-            LogisticRegression(max_iter=max_iter),
+            LogisticRegression(
+                C=100,
+                l1_ratio=0,
+                solver="lbfgs",
+                max_iter=max_iter,
+                class_weight=class_weight,
+            ),
         )
 
 
@@ -227,18 +411,33 @@ class RandomForestModel:
     """Configura o classificador Random Forest."""
 
     @staticmethod
-    def build(random_state=RANDOM_STATE):
-        return RandomForestClassifier(random_state=random_state)
+    def build(random_state=RANDOM_STATE, class_weight=None):
+        return make_pipeline(
+            StandardScaler(),
+            RandomForestClassifier(
+                n_estimators=300,
+                max_depth=None,
+                max_features="sqrt",
+                min_samples_leaf=1,
+                random_state=random_state,
+                class_weight=class_weight,
+                n_jobs=-1,
+            ),
+        )
 
 
 class KNNModel:
     """Configura kNN, incluindo a normalização dos dados."""
 
     @staticmethod
-    def build(n_neighbors=5):
+    def build(n_neighbors=1):
         return make_pipeline(
             StandardScaler(),
-            KNeighborsClassifier(n_neighbors=n_neighbors),
+            KNeighborsClassifier(
+                n_neighbors=n_neighbors,
+                p=1,
+                weights="uniform",
+            ),
         )
 
 
@@ -247,16 +446,36 @@ class GaussianNBModel:
 
     @staticmethod
     def build():
-        return GaussianNB()
+        return GaussianNB(var_smoothing=1e-8)
 
 
-def _modelos():
-    """Reúne os quatro classificadores para a avaliação comparativa."""
+class MLPModel:
+    """Configura o MLP com os parâmetros ajustados no RC."""
+
+    @staticmethod
+    def build():
+        return make_pipeline(
+            StandardScaler(),
+            MLPClassifier(
+                hidden_layer_sizes=(32,),
+                alpha=0.0001,
+                learning_rate_init=0.01,
+                max_iter=2000,
+                random_state=RANDOM_STATE,
+            ),
+        )
+
+
+def _modelos(class_weight=None):
+    """Reúne os classificadores; class_weight aplica-se a LR e Random Forest."""
     return {
-        "Logistic Regression": LogisticRegressionModel.build(),
-        "Random Forest": RandomForestModel.build(),
+        "Logistic Regression": LogisticRegressionModel.build(
+            class_weight=class_weight
+        ),
+        "Random Forest": RandomForestModel.build(class_weight=class_weight),
         "KNN": KNNModel.build(),
         "Gaussian Naive Bayes": GaussianNBModel.build(),
+        "Neural Network (MLP)": MLPModel.build(),
     }
 
 
@@ -269,49 +488,132 @@ def _metrics(y_true, y_pred):
     }
 
 
-def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=True):
-    """Retorna texto de resultados de K-Fold, sem imprimir.
+def compare_classifiers(
+    dataset,
+    stratified=True,
+    test_size=0.20,
+    k=5,
+    original=True,
+    class_weight=None,
+    expansion: Optional[ExpansionFunction] = None,
+    n_repeats=N_REPEATS,
+    split_metadata: Optional[pd.DataFrame] = None,
+    model_names: Optional[Tuple[str, ...]] = None,
+):
+    """Retorna texto de resultados de repeated K-Fold, sem imprimir.
 
-    As métricas K-Fold são a média e o desvio-padrão amostral dos folds.
-    O classification_report e a confusion_matrix de K-Fold reúnem
-    previsões out-of-fold (uma previsão para cada observação).
+    As métricas são a média e o desvio-padrão amostral dos splits.
+    split_metadata tem uma linha por amostra de validação e as colunas
+    split_id, repeat_id, fold_id e source_id.
     Com original=False, espera dados expandidos e avalia apenas os originais.
+    class_weight é encaminhado para Logistic Regression e Random Forest;
+    KNN, Gaussian Naive Bayes e MLP não suportam esse parâmetro.
+    expansion, quando fornecida, é aplicada apenas ao treino de cada split.
+    model_names permite avaliar um subconjunto dos classificadores.
     """
     
     X, y = _get_xy(dataset)
     labels = np.unique(y)
 
+    if expansion is not None and not callable(expansion):
+        raise TypeError("expansion deve ser uma função ou None.")
+    model_prototypes = _modelos(class_weight=class_weight)
+    if model_names is not None:
+        if not model_names or len(set(model_names)) != len(model_names):
+            raise ValueError("model_names deve conter nomes únicos de classificadores.")
+        unknown_models = set(model_names) - set(model_prototypes)
+        if unknown_models:
+            raise ValueError(
+                f"Classificadores desconhecidos: {sorted(unknown_models)}."
+            )
+        model_prototypes = {
+            name: model_prototypes[name] for name in model_names
+        }
+    if expansion is not None and not original:
+        raise ValueError(
+            "Passe o dataset preparado e use original=True ao fornecer expansion."
+        )
+    if expansion is not None and "replica_id" in X.columns:
+        raise ValueError(
+            "Não aplique expansion a um dataset já expandido; use o dataset preparado."
+        )
+    if "source_id" not in X.columns:
+        raise ValueError("Execute prepare_dataset() antes de comparar classificadores.")
+    if original and "replica_id" in X.columns:
+        raise ValueError("Use original=False para um dataset já expandido.")
+    if not original and "replica_id" not in X.columns:
+        raise ValueError("original=False requer um dataset com replica_id.")
+
+    if split_metadata is None:
+        split_metadata = repeated_kfold(
+            dataset,
+            stratified=stratified,
+            k=k,
+            n_repeats=n_repeats,
+        )
+    if not isinstance(split_metadata, pd.DataFrame):
+        raise TypeError("split_metadata deve ser um pandas DataFrame.")
+    required_metadata = {"split_id", "repeat_id", "fold_id", "source_id"}
+    if not required_metadata.issubset(split_metadata.columns):
+        raise ValueError(
+            "split_metadata deve conter split_id, repeat_id, fold_id e source_id."
+        )
+    if split_metadata["split_id"].nunique() != k * n_repeats:
+        raise ValueError(
+            f"split_metadata deve conter {k * n_repeats} splits "
+            f"({k} folds x {n_repeats} repetições)."
+        )
+    expected_split_ids = set(range(1, k * n_repeats + 1))
+    if set(split_metadata["split_id"].unique()) != expected_split_ids:
+        raise ValueError("split_id deve estar numerado de 1 até k * n_repeats.")
+    if split_metadata[list(required_metadata)].isna().any().any():
+        raise ValueError("split_metadata não pode conter metadados nulos.")
+
+    original_mask = (
+        X["replica_id"].eq(0)
+        if "replica_id" in X.columns
+        else pd.Series(True, index=X.index)
+    )
+    all_source_ids = X.loc[original_mask, "source_id"].drop_duplicates().to_numpy()
+    all_source_id_set = set(all_source_ids.tolist())
+    source_ids = X["source_id"].to_numpy()
     splits = []
 
-    for fold_id in range(1, k + 1):
-
-        # Treino: observações originais e réplicas.
-        train_idx = np.flatnonzero(
-            X["fold_id"] != fold_id
-        )
-
-        if original:
-            val_idx = np.flatnonzero(
-                (X["fold_id"] == fold_id)
+    for split_id, split_rows in split_metadata.groupby("split_id", sort=True):
+        expected_repeat_id = (int(split_id) - 1) // k + 1
+        expected_fold_id = (int(split_id) - 1) % k + 1
+        if (
+            split_rows["repeat_id"].nunique() != 1
+            or split_rows["repeat_id"].iloc[0] != expected_repeat_id
+            or split_rows["fold_id"].nunique() != 1
+            or split_rows["fold_id"].iloc[0] != expected_fold_id
+        ):
+            raise ValueError(
+                f"repeat_id/fold_id inconsistentes no split {split_id}."
             )
-        else:
-            # Validação: exclusivamente observações originais.
-            val_idx = np.flatnonzero(
-                (X["fold_id"] == fold_id) &
-                (X["replica_id"] == 0) #quando assumir posição de validação, desconsiderará as réplicas
-            )
+        validation_source_ids = split_rows["source_id"].to_numpy()
+        validation_source_id_set = set(validation_source_ids.tolist())
+        if len(validation_source_id_set) != len(validation_source_ids):
+            raise ValueError(f"source_id duplicado na validação do split {split_id}.")
+        if not validation_source_id_set.issubset(all_source_id_set):
+            raise ValueError(f"split {split_id} contém source_id desconhecido.")
 
-        # Verificação de data leakage entre originais e réplicas.
+        training_source_ids = all_source_id_set - validation_source_id_set
+        train_idx = np.flatnonzero(np.isin(source_ids, list(training_source_ids)))
+        val_mask = np.isin(source_ids, validation_source_ids)
+        if "replica_id" in X.columns:
+            val_mask &= X["replica_id"].eq(0).to_numpy()
+        val_idx = np.flatnonzero(val_mask)
+
         assert set(X.iloc[train_idx]["source_id"]).isdisjoint(
             X.iloc[val_idx]["source_id"]
         )
-
-        splits.append((train_idx, val_idx))
+        splits.append((int(split_id), train_idx, val_idx))
 
     partitions = {
-        "K-Fold": splits,
+        "Repeated Stratified K-Fold" if stratified else "Repeated K-Fold": splits,
     }
-    validation_samples = sum(len(val_idx) for _, val_idx in splits)
+    validation_samples = sum(len(val_idx) for _, _, val_idx in splits)
 
     # Remove os metadados antes do treinamento.
     if original:
@@ -326,23 +628,56 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=
             "replica_id"
         ])
 
+    fold_datasets = []
+    for split_id, train_idx, val_idx in splits:
+        X_train, X_val = _rows(X, train_idx), _rows(X, val_idx)
+        y_train, y_val = y[train_idx], y[val_idx]
+
+        if expansion is not None:
+            X_train, y_train = expansion(
+                X_train,
+                y_train,
+                random_state=RANDOM_STATE + split_id,
+            )
+            X_train, y_train = _get_xy((X_train, y_train))
+
+        fold_datasets.append((split_id, X_train, X_val, y_train, y_val))
+
+    expansion_name = (
+        getattr(expansion, "__name__", type(expansion).__name__)
+        if expansion is not None
+        else ("pre-expanded dataset" if not original else "None")
+    )
+    expansion_title = {
+        "zeroout_train_expansion": "ZEROOUT",
+        "gaussian_noise_expansion": "GAUSSIAN",
+        "smote_expansion": "SMOTE",
+    }.get(expansion_name, expansion_name.upper())
+    report_title = "PHOTOVOLTAIC FAULT DETECTION - MODEL ASSESSMENT"
+    if expansion is not None:
+        report_title += f" - {expansion_title}"
+    elif class_weight is not None:
+        report_title += " - CLASS WEIGHTS"
     lines = [
-        "PHOTOVOLTAIC FAULT DETECTION - MODEL ASSESSMENT",
+        report_title,
         datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "=" * 52,
-        f"Input samples (including replicas): {len(y)}",
+        f"Input samples in provided dataset: {len(y)}",
+        f"Expansion: {expansion_name}",
         f"Out-of-fold validation samples: {validation_samples}",
         f"Number of classes: {len(labels)}",
         f"Stratified: {stratified}",
         f"K-Fold k: {k}",
+        f"Repeated splits: {len(splits)} ({k} folds x {n_repeats} repeats)",
         f"Random state: {RANDOM_STATE}",
+        f"Class weight: {class_weight}",
         f"Class labels (confusion matrix order): {labels.tolist()}",
     ]
 
     for procedure, splits in partitions.items():
         lines.extend(["", "#" * 52, f"VALIDATION METHOD: {procedure}", "#" * 52])
 
-        for name, prototype in _modelos().items():
+        for name, prototype in model_prototypes.items():
             values = {
                 key: [] for key in (
                     "Accuracy", "Balanced Accuracy", "Macro F1-score", "Macro Recall"
@@ -351,10 +686,7 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=
             all_true, all_pred = [], []
             fold_sizes = []
 
-            for train_idx, val_idx in splits:
-                X_train, X_val = _rows(X, train_idx), _rows(X, val_idx)
-                y_train, y_val = y[train_idx], y[val_idx]
-
+            for _, X_train, X_val, y_train, y_val in fold_datasets:
                 # O clone evita carregar parâmetros aprendidos de folds anteriores;
                 # StandardScaler dentro do Pipeline só aprende no treino.
                 model = clone(prototype)
@@ -365,13 +697,22 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=
                     values[key].append(value)
                 all_true.extend(y_val)
                 all_pred.extend(y_pred)
-                fold_sizes.append((len(train_idx), len(val_idx)))
+                fold_sizes.append((len(X_train), len(X_val)))
 
             lines.extend(["", " " + "=" * 40, name, "=" * 40])
-            lines.append(f"Folds: {len(splits)}")
+            if class_weight is not None and name in {
+                "KNN",
+                "Gaussian Naive Bayes",
+                "Neural Network (MLP)",
+            }:
+                lines.append("Class weight: not supported by this classifier")
+            lines.append(f"Splits: {len(splits)}")
+            train_sizes = [size[0] for size in fold_sizes]
+            validation_sizes = [size[1] for size in fold_sizes]
             lines.append(
-                "Training/validation samples per fold: "
-                + ", ".join(f"{a}/{b}" for a, b in fold_sizes)
+                "Training/validation samples per split (min-max): "
+                f"{min(train_sizes)}-{max(train_sizes)}/"
+                f"{min(validation_sizes)}-{max(validation_sizes)}"
             )
             for key, series in values.items():
                 lines.append(
@@ -380,7 +721,7 @@ def compare_classifiers(dataset, stratified=True, test_size=0.20, k=5, original=
                 )
 
             lines.append(
-                "\nClassification Report (pooled out-of-fold predictions):"
+                "\nClassification Report (pooled out-of-fold predictions across splits):"
             )
 
             lines.append(
@@ -406,39 +747,88 @@ def main():
     X = df.iloc[:, :-1]
     y = df.iloc[:, -1]
 
-    # Preparação e persistência da segmentação.
+    # Preparação e criação única dos metadados para os mesmos 50 splits.
     dataset = prepare_dataset(
         (X, y),
         stratified=True,
-        k=5
+        k=N_FOLDS
     )
+    split_metadata = repeated_kfold(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+    )
+    split_metadata.to_csv(OUTPUT_PATH_SPLITS, index=False)
 
     # Execução do benchmark.
     report = compare_classifiers(
         dataset,
         stratified=True,
-        k=5,
-        original=True
+        k=N_FOLDS,
+        original=True,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
     )
     OUTPUT_PATH_ORIGINAL.write_text(report, encoding="utf-8")
 
-    # Expansão com Zero-out Noise.
-    dataset = zeroout_expansion(
+    report_class_weights = compare_classifiers(
         dataset,
-        replication_factor=2 #duas copias zeroout para cada amostra original
+        stratified=True,
+        k=N_FOLDS,
+        class_weight="balanced",
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        model_names=("Random Forest", "Logistic Regression"),
     )
+    print(report_class_weights, end="")
+    OUTPUT_PATH_CLASS_WEIGHTS.write_text(report_class_weights, encoding="utf-8")
 
-    # Execução do benchmark com zero-out noise.
+    # A expansão é aplicada apenas ao treino de cada fold.
     report_zeroout = compare_classifiers(
         dataset,
         stratified=True,
-        k=5,
-        original=False
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=zeroout_train_expansion,
     )
 
     print(report_zeroout, end="")
 
     OUTPUT_PATH_ZEROOUT.write_text(report_zeroout, encoding="utf-8")
+
+    report_gaussian = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=gaussian_noise_expansion,
+    )
+    print(report_gaussian, end="")
+    OUTPUT_PATH_GAUSSIAN.write_text(report_gaussian, encoding="utf-8")
+
+    report_smote = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        expansion=smote_expansion,
+    )
+    print(report_smote, end="")
+    OUTPUT_PATH_SMOTE.write_text(report_smote, encoding="utf-8")
+
+    whole_report = "\n".join(
+        [
+            report_class_weights.rstrip(),
+            report_zeroout.rstrip(),
+            report_gaussian.rstrip(),
+            report_smote.rstrip(),
+        ]
+    ) + "\n"
+    OUTPUT_PATH_WHOLE.write_text(whole_report, encoding="utf-8")
 
 if __name__ == "__main__":
     main()
