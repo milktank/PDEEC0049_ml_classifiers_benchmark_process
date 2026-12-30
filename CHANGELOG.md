@@ -4,6 +4,20 @@ Registo das principais alterações ao benchmark. A comparação com a versão
 preliminar considera o script `Preliminary_holdout_kfold.py` fornecido com o
 projeto.
 
+## [Unreleased] - Cenários do RC no benchmark K-Fold
+
+### Adicionado
+
+- Em `kfold_classifiers_benchmark.py`: dataset original, dados em falta, falha
+  de sensores, features físicas, etiquetas erradas, hiperparâmetros por omissão
+  e procura de hiperparâmetros em cada split.
+- Recall de Shading/Soiling nos relatórios.
+
+### Removido
+
+- `RC_version/`, `smote_benchmark.py`, `tests/`, `data_set_analysed.xlsx` e os
+  `kfold_splits_*.csv` gerados. Continuam disponíveis no branch `main`.
+
 ## [Unreleased] - Protocolo único de Data Augmentation
 
 ### Adicionado

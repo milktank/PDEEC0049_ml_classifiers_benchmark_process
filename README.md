@@ -14,71 +14,69 @@ fluxo de dados higienizados usado nesta implementação contém 656 observaçõe
 10 features, além da classe-alvo.
 
 Esta versão implementa a comparação de classificadores por validação cruzada
-K-Fold. A proposta também menciona a previsão de falhas iminentes por regressão
-linear como objetivo secundário; essa funcionalidade ainda não está
-implementada. Os classificadores atuais são os estimadores do scikit-learn;
-não há implementações manuais de algoritmos.
+K-Fold repetida. A proposta também menciona a previsão de falhas iminentes por
+regressão linear como objetivo secundário; essa funcionalidade ainda não está
+implementada. Os classificadores são os estimadores do scikit-learn.
 
 ## Arquitetura e fluxo
 
-O benchmark está implementado em [`kfold_classifiers_benchmark.py`](./kfold_classifiers_benchmark.py)
-e executa as seguintes etapas:
+O benchmark está todo em [`kfold_classifiers_benchmark.py`](./kfold_classifiers_benchmark.py):
 
 1. Lê o CSV higienizado.
-2. `prepare_dataset()` cria um `source_id` único para cada observação e atribui
-   um `fold_id` usando K-Fold estratificado por omissão (5 folds, embaralhados,
-   `random_state=42`).
-3. Executa primeiro o benchmark de referência, apenas com as observações
-   originais.
-4. `zeroout_expansion()` gera versões Zero-out para o segundo benchmark. Cada
-   réplica mantém a classe, o `source_id` e o `fold_id`, recebe um `replica_id`
-   e tem uma feature elegível substituída por zero.
-5. Executa o benchmark Zero-out nos mesmos folds: as réplicas das observações
-   de treino são incluídas no treino, mas a validação contém apenas observações
-   originais (`replica_id == 0`). Assim, a comparação usa as mesmas observações
-   de validação e nenhuma réplica de uma observação de validação entra no
-   treino.
-6. Guarda relatórios separados, com timestamp, para o benchmark original e o
-   Zero-out. O relatório Zero-out também é apresentado no terminal.
+2. `prepare_dataset()` cria um `source_id` único para cada observação.
+3. `repeated_kfold()` cria uma única vez os 50 splits estratificados (5 folds ×
+   10 repetições, `random_state=42`), usados por todas as execuções.
+4. `main()` chama `compare_classifiers()` uma vez por técnica. Em cada split, a
+   técnica é aplicada, cada classificador é treinado e a validação é feita com
+   as mesmas observações.
+5. Cada bloco guarda o seu relatório, com timestamp, ao lado do script.
 
-Os metadados `source_id`, `fold_id` e `replica_id` são removidos antes do
-treino; não são usados como features pelos modelos. O relatório Zero-out
-distingue a quantidade de linhas de entrada (incluindo réplicas) da quantidade
-de observações originais avaliadas out-of-fold.
+`compare_classifiers()` recebe a técnica por argumento:
 
-### Expansão opcional, sem réplicas
+| Argumento | O que altera | Funções |
+|---|---|---|
+| `class_weight` | Peso das classes em Logistic Regression e Random Forest | |
+| `expansion` | Só o treino de cada split | `zeroout_train_expansion`, `gaussian_noise_expansion`, `smote_expansion`, `original_dataset_expansion`, `label_noise_expansion` |
+| `degradation` | O treino e/ou a validação de cada split | `missing_data`, `sensor_failure` |
+| `hyperparameters` | `"tuned"` (fixos), `"default"` ou `"search"` (procura em cada split) | |
 
-Por omissão, `zeroout_expansion()` usa `replication_factor=2`: são criadas duas
-réplicas Zero-out por observação original. Para executar novamente o benchmark
-**sem introduzir réplicas**, basta definir o fator como zero:
+`physics_features()` acrescenta quatro features calculadas linha a linha ao
+dataset, antes de `compare_classifiers()`.
 
-```python
-dataset = zeroout_expansion(
-    dataset,
-    replication_factor=0
-)
-```
+## Ordem de execução e relatórios
 
-Nesse caso, a função mantém as observações originais e os metadados necessários
-ao K-Fold, sem criar cópias Zero-out. Para alterar a execução direta pelo
-terminal, substitua `replication_factor=2` por `replication_factor=0` na
-chamada correspondente dentro de `main()`.
+| Bloco de `main()` | Relatório | Hiperparâmetros |
+|---|---|---|
+| Referência | `kfold_results_original_*.txt` | fixos |
+| Class weights | `kfold_results_class_weights_*.txt` | fixos |
+| Zero-out | `kfold_results_zeroout_*.txt` | fixos |
+| Ruído gaussiano | `kfold_results_gaussian_*.txt` | fixos |
+| SMOTE | `kfold_results_smote_*.txt` | fixos |
+| Referência, dataset original e as mesmas quatro técnicas | `kfold_results_default_*.txt` | por omissão |
+| Dados em falta (5 a 30 %, quatro imputações) | `kfold_results_missing_data_*.txt` | fixos |
+| Falha de sensores | `kfold_results_sensor_failure_*.txt` | fixos |
+| Features físicas | `kfold_results_physics_features_*.txt` | fixos |
+| Etiquetas erradas (5, 10 e 20 %) | `kfold_results_label_noise_*.txt` | fixos |
+| Procura de hiperparâmetros | `kfold_results_search_*.txt` | procura |
+
+`kfold_results_whole_*.txt` junta os relatórios das técnicas e
+`kfold_splits_*.csv` guarda as observações de validação de cada split.
 
 ## Classificadores e avaliação
 
-São comparados quatro classificadores:
+São comparados cinco classificadores: Logistic Regression, Random Forest,
+k-Nearest Neighbors (kNN), Gaussian Naive Bayes e uma rede neuronal (MLP). Os
+dados em falta, os sensores, as features físicas e as etiquetas erradas são
+avaliados com Random Forest e Logistic Regression.
 
-- Regressão Logística, com normalização `StandardScaler`;
-- Random Forest;
-- k-Nearest Neighbors (kNN), com normalização `StandardScaler`;
-- Gaussian Naive Bayes.
+Cada modelo é recriado para cada split. A normalização, a imputação e a procura
+de hiperparâmetros aprendem só com o treino. O relatório inclui Accuracy,
+Balanced Accuracy, Macro F1-score, Macro Recall e o recall de Shading/Soiling
+(a classe mais rara), com média e desvio-padrão amostral entre splits, além de um
+classification report e uma matriz de confusão.
 
-Cada modelo é recriado para cada fold. A normalização está num pipeline, pelo
-que é ajustada apenas com os dados de treino de cada fold. O relatório inclui
-Accuracy, Balanced Accuracy, Macro F1-score e Macro Recall, com média e desvio
-padrão amostral entre folds, além de um classification report e uma matriz de
-confusão calculados a partir das previsões out-of-fold das observações
-originais.
+Os hiperparâmetros fixos são os mais escolhidos na procura, feita sobre os
+mesmos 50 splits. Os resultados que os usam podem ser ligeiramente otimistas.
 
 ## Requisitos e dados
 
@@ -104,106 +102,28 @@ python -m pip install -r requirements.txt
 Execute o benchmark com o ambiente virtual ativado. Para voltar a ativá-lo
 numa sessão futura no macOS/Linux, use `source .venv/bin/activate`.
 
-O script espera encontrar `fault_data_higienizado.csv` na mesma pasta que
-`kfold_classifiers_benchmark.py`. Esse CSV não está incluído neste repositório.
-O código usa todas as colunas, exceto a última, como features, e interpreta a
-última coluna como classe-alvo. O ficheiro deve estar previamente higienizado,
-sem valores em falta, e as features devem estar numéricas; limpeza, imputação
-e codificação de variáveis categóricas não fazem parte deste script.
-
 ## Executar
-
-Com o CSV no local esperado:
 
 ```bash
 python kfold_classifiers_benchmark.py
 ```
 
-Os relatórios são guardados ao lado do script em ficheiros com timestamp:
-`kfold_results_original_YYYYMMDD_HHMMSS.txt` e
-`kfold_results_zeroout_YYYYMMDD_HHMMSS.txt`.
-
-## Data Augmentation com protocolo único (`smote_benchmark.py`)
-
-`smote_benchmark.py` avalia todas as estratégias de geração de dados com o
-mesmo protocolo, para que os resultados sejam diretamente comparáveis:
-
-| Estratégia | O que faz |
-|---|---|
-| `baseline` | Sem alteração dos dados. |
-| `balanced` | `class_weight="balanced"` (LR, RF) ou priors uniformes (GNB). O kNN não tem equivalente. |
-| `zeroout` | Zero-out Noise do benchmark original: 2 réplicas de cada amostra de treino, cada uma com uma feature distinta a zero. |
-| `jitter` | 2 réplicas de cada amostra de treino com ruído gaussiano (σ = 3 % do desvio-padrão do treino) só nas features contínuas. |
-| `smote` | SMOTE nas classes minoritárias 2 e 5. |
-| `borderline` | Borderline-SMOTE: só gera amostras perto da fronteira entre classes. |
-| `smotenc` | SMOTE-NC: as features de configuração (módulos, strings, paralelos) são categóricas, por isso nunca recebem valores interpolados. |
-
-Protocolo comum:
-
-- a geração de dados corre dentro de um `imblearn.pipeline.Pipeline`
-  (geração → `StandardScaler` só em LR e kNN → classificador), por isso só é
-  aplicada ao treino de cada fold; a validação usa sempre as observações reais;
-- `RepeatedStratifiedKFold` (5 × 10) com os mesmos splits em todas as
-  estratégias;
-- diferença de Macro F1 face ao baseline com o t-test corrigido de
-  Nadeau & Bengio e p-valores ajustados com Holm dentro de cada modelo.
-
-Com o dataset completo, o `zeroout` reproduz exatamente as réplicas de
-`zeroout_expansion()`; os baselines coincidem com os do benchmark original.
-
-```bash
-python smote_benchmark.py                 # todas as estratégias, 5 × 10
-python smote_benchmark.py --target 0.3    # SMOTE: classes 2 e 5 a 30 % da maioritária
-python -m pytest -q tests
-```
-
-## Utilização das funções
-
-As funções de preparação e avaliação também podem ser chamadas a partir de
-outro código:
-
-```python
-import pandas as pd
-
-from kfold_classifiers_benchmark import (
-    compare_classifiers,
-    prepare_dataset,
-    zeroout_expansion,
-)
-
-df = pd.read_csv("fault_data_higienizado.csv")
-X = df.iloc[:, :-1]
-y = df.iloc[:, -1]
-
-dataset = prepare_dataset((X, y), stratified=True, k=5)
-dataset = zeroout_expansion(dataset, replication_factor=0)
-report = compare_classifiers(
-    dataset,
-    stratified=True,
-    k=5,
-    original=False,
-)
-print(report, end="")
-```
-
-`prepare_dataset()` e `zeroout_expansion()` devolvem um par `(X, y)`. O
-resultado de `prepare_dataset()` deve ser passado à expansão, mesmo quando o
-fator de replicação é zero, pois o benchmark usa os metadados de origem e fold
-criados nessa etapa. Use `original=False` para o conjunto passado por
-`zeroout_expansion()`: essa opção exclui `replica_id` das features e mantém
-apenas as observações originais na validação. O valor de `k` passado a
-`compare_classifiers()` deve corresponder ao usado na preparação.
+A execução completa é demorada. O último bloco, a procura de hiperparâmetros,
+é o mais lento. Para uma verificação rápida, reduza `N_REPEATS` no início do
+ficheiro.
 
 ## Estrutura do repositório
 
 ```text
 .
 ├── kfold_classifiers_benchmark.py
-├── smote_benchmark.py
-├── tests/
+├── fault_data.csv               # 700 observações originais
+├── fault_data_higienizado.csv   # 656 observações usadas no benchmark
+├── fault_data_exclusoes.csv     # as 44 linhas retiradas e o motivo
+├── requirements.txt
+├── CHANGELOG.md
 ├── LICENSE
-├── README.md
-└── fault_data_higienizado.csv  # fornecido localmente; não incluído no Git
+└── README.md
 ```
 
 Consulte [`CHANGELOG.md`](./CHANGELOG.md) para o histórico resumido da evolução

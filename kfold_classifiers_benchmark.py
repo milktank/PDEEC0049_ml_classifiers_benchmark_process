@@ -10,17 +10,25 @@ Funções públicas:
     kfold(dataset, stratified=True, k=5)
     repeated_kfold(dataset, stratified=True, k=5, n_repeats=10)
     compare_classifiers(dataset, stratified=True, test_size=0.20, k=5,
-                        class_weight=None, expansion=None)
+                        class_weight=None, expansion=None,
+                        hyperparameters="tuned", degradation=None)
     zeroout_train_expansion(X_train, y_train, random_state=RANDOM_STATE)
     gaussian_noise_expansion(X_train, y_train, random_state=RANDOM_STATE)
     smote_expansion(X_train, y_train, random_state=RANDOM_STATE)
+    original_dataset_expansion(X_train, y_train, random_state=RANDOM_STATE)
+    label_noise_expansion(X_train, y_train, random_state=RANDOM_STATE)
+    missing_data(X_train, X_val, random_state=RANDOM_STATE)
+    sensor_failure(X_train, X_val, random_state=RANDOM_STATE)
+    physics_features(dataset)
 
 O argumento dataset é a tupla (X, y), em que X pode ser um DataFrame
 pandas ou uma matriz NumPy, e y é uma Series ou vetor de classes.
 class_weight é usado por Logistic Regression e Random Forest.
 expansion é uma função aplicada ao treino de cada fold.
+degradation é uma função aplicada ao treino e à validação de cada fold.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
@@ -29,7 +37,9 @@ import pandas as pd
 from datetime import *
 
 from sklearn.base import clone
+from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
 from sklearn.model_selection import (
+    GridSearchCV,
     KFold,
     RepeatedKFold,
     RepeatedStratifiedKFold,
@@ -56,16 +66,27 @@ N_FOLDS = 5
 N_REPEATS = 10
 GAUSSIAN_NOISE_LEVEL = 0.05
 CONTINUOUS_FEATURE_COUNT = 7
+MISSING_RATES = (0.05, 0.10, 0.20, 0.30)
+IMPUTATION_METHODS = ("Zero", "Mean", "KNN", "MICE")
+LABEL_NOISE_RATES = (0.05, 0.10, 0.20)
+SHADING_CLASS = 5
 ExpansionFunction = Callable[
     [pd.DataFrame, np.ndarray, int],
     Tuple[pd.DataFrame, np.ndarray],
 ]
 DATASET_PATH = Path(__file__).with_name("fault_data_higienizado.csv")
+ORIGINAL_DATASET_PATH = Path(__file__).with_name("fault_data.csv")
 OUTPUT_PATH_ORIGINAL = Path(__file__).with_name("kfold_results_original.txt").with_name(f"kfold_results_original{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_ZEROOUT = Path(__file__).with_name(f"kfold_results_zeroout{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_GAUSSIAN = Path(__file__).with_name(f"kfold_results_gaussian{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_SMOTE = Path(__file__).with_name(f"kfold_results_smote{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_CLASS_WEIGHTS = Path(__file__).with_name(f"kfold_results_class_weights{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_DEFAULT = Path(__file__).with_name(f"kfold_results_default{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SEARCH = Path(__file__).with_name(f"kfold_results_search{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_MISSING = Path(__file__).with_name(f"kfold_results_missing_data{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_SENSOR = Path(__file__).with_name(f"kfold_results_sensor_failure{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_PHYSICS = Path(__file__).with_name(f"kfold_results_physics_features{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
+OUTPUT_PATH_LABEL_NOISE = Path(__file__).with_name(f"kfold_results_label_noise{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_WHOLE = Path(__file__).with_name(f"kfold_results_whole{datetime.now().strftime('_%Y%m%d_%H%M%S')}.txt")
 OUTPUT_PATH_SPLITS = Path(__file__).with_name("kfold_splits.txt").with_name(f"kfold_splits{datetime.now().strftime('_%Y%m%d_%H%M%S')}.csv")
 
@@ -241,6 +262,87 @@ def smote_expansion(X_train, y_train, random_state=RANDOM_STATE):
 
     expanded_X = np.vstack(X_expanded)
     return pd.DataFrame(expanded_X, columns=X.columns), np.concatenate(y_expanded)
+
+
+def original_dataset_expansion(X_train, y_train, random_state=RANDOM_STATE):
+    """Devolve ao treino as linhas do dataset original retiradas na limpeza.
+
+    Um duplicado só volta se a sua cópia estiver no treino, por isso nenhuma
+    cópia de uma amostra de validação é usada. random_state não é usado.
+    """
+    X = pd.DataFrame(X_train)
+    original = pd.read_csv(ORIGINAL_DATASET_PATH, sep=";", decimal=",").to_numpy(float)
+    clean = pd.read_csv(DATASET_PATH).to_numpy(float)
+    train = np.column_stack([X.to_numpy(float), y_train])
+
+    clean_rows = set(map(tuple, clean.round(6)))
+    train_rows = set(map(tuple, train.round(6)))
+    keep = [
+        row in train_rows or row not in clean_rows
+        for row in map(tuple, original.round(6))
+    ]
+    expanded = original[keep]
+    return (
+        pd.DataFrame(expanded[:, :-1], columns=X.columns),
+        expanded[:, -1].astype(np.asarray(y_train).dtype),
+    )
+
+
+def label_noise_expansion(X_train, y_train, random_state=RANDOM_STATE, rate=0.20):
+    """Troca a etiqueta de uma fração do treino por outra classe ao acaso."""
+    y = np.asarray(y_train).copy()
+    labels = np.unique(y)
+    rng = np.random.default_rng(random_state)
+    for idx in np.flatnonzero(rng.random(len(y)) < rate):
+        y[idx] = rng.choice(labels[labels != y[idx]])
+    return pd.DataFrame(X_train).copy(), y
+
+
+def missing_data(X_train, X_val, random_state=RANDOM_STATE, rate=0.05,
+                 method="Mean"):
+    """Apaga células ao acaso no treino e na validação e preenche-as.
+
+    A imputação aprende só com o treino. KNN e MICE usam features normalizadas.
+    """
+    imputer = {
+        "Zero": SimpleImputer(strategy="constant", fill_value=0),
+        "Mean": SimpleImputer(strategy="mean"),
+        "KNN": make_pipeline(StandardScaler(), KNNImputer(n_neighbors=5)),
+        "MICE": make_pipeline(
+            StandardScaler(), IterativeImputer(random_state=RANDOM_STATE)
+        ),
+    }[method]
+    rng = np.random.default_rng(random_state)
+    X_train = X_train.mask(rng.random(X_train.shape) < rate)
+    X_val = X_val.mask(rng.random(X_val.shape) < rate)
+    return (
+        pd.DataFrame(imputer.fit_transform(X_train), columns=X_train.columns),
+        pd.DataFrame(imputer.transform(X_val), columns=X_val.columns),
+    )
+
+
+def sensor_failure(X_train, X_val, random_state=RANDOM_STATE, feature=None):
+    """Substitui uma feature da validação pela sua média no treino."""
+    X_val = X_val.copy()
+    X_val[feature] = X_train[feature].mean()
+    return X_train, X_val
+
+
+def physics_features(dataset):
+    """Acrescenta potência máxima, Vmp/Voc, Imp/Isc e potência por módulo.
+
+    Cada valor depende só da própria linha, por isso não há data leakage.
+    """
+    X, y = _get_xy(dataset)
+    irradiance, _, voc, isc, vmp, imp, _, n_modules = (
+        X.iloc[:, i] for i in range(8)
+    )
+    return X.assign(**{
+        "Pmp": vmp * imp,
+        "Vmp/Voc": vmp / voc,
+        "Imp/Isc": imp / isc,
+        "Power per module": vmp * imp / (irradiance * n_modules),
+    }), y
 
 
 def zeroout_expansion(dataset, replication_factor=2,
@@ -479,12 +581,87 @@ def _modelos(class_weight=None):
     }
 
 
+def _modelos_default(class_weight=None):
+    """Os mesmos classificadores com os hiperparâmetros por omissão."""
+    return {
+        "Logistic Regression": make_pipeline(
+            StandardScaler(),
+            LogisticRegression(max_iter=2000, class_weight=class_weight),
+        ),
+        "Random Forest": RandomForestClassifier(
+            random_state=RANDOM_STATE, class_weight=class_weight, n_jobs=-1
+        ),
+        "KNN": make_pipeline(StandardScaler(), KNeighborsClassifier()),
+        "Gaussian Naive Bayes": GaussianNB(),
+        "Neural Network (MLP)": make_pipeline(
+            StandardScaler(),
+            MLPClassifier(
+                hidden_layer_sizes=(64, 32),
+                max_iter=2000,
+                random_state=RANDOM_STATE,
+            ),
+        ),
+    }
+
+
+def _modelos_search():
+    """Procura os hiperparâmetros dentro do treino de cada split (nested CV).
+
+    Os valores fixos em _modelos() são os mais escolhidos nesta procura.
+    """
+    C = [0.01, 0.1, 1, 10, 100, 1000, 10000]
+    grids = {
+        "Logistic Regression": [
+            {
+                "logisticregression__solver": [solver],
+                "logisticregression__l1_ratio": [l1_ratio],
+                "logisticregression__C": C,
+                "logisticregression__max_iter": [5000],
+            }
+            for solver, l1_ratio in (("lbfgs", 0), ("saga", 1))
+        ],
+        "Random Forest": {
+            "n_estimators": [300],
+            "max_depth": [None, 10],
+            "min_samples_leaf": [1, 3],
+            "max_features": ["sqrt", 0.5, None],
+        },
+        "KNN": {
+            "kneighborsclassifier__n_neighbors": [1, 3, 5, 7, 9, 11, 15, 21],
+            "kneighborsclassifier__weights": ["uniform", "distance"],
+            "kneighborsclassifier__p": [1, 2],
+        },
+        "Gaussian Naive Bayes": {
+            "var_smoothing": [10.0 ** e for e in range(-12, -1)],
+        },
+        "Neural Network (MLP)": {
+            "mlpclassifier__hidden_layer_sizes": [(32,), (64, 32), (128, 64)],
+            "mlpclassifier__alpha": [1e-4, 1e-2, 1.0],
+            "mlpclassifier__learning_rate_init": [0.001, 0.01],
+        },
+    }
+    return {
+        name: GridSearchCV(
+            model,
+            grids[name],
+            scoring="balanced_accuracy",
+            cv=StratifiedKFold(N_FOLDS, shuffle=True, random_state=RANDOM_STATE),
+            n_jobs=-1,
+        )
+        for name, model in _modelos_default().items()
+    }
+
+
 def _metrics(y_true, y_pred):
     return {
         "Accuracy": accuracy_score(y_true, y_pred),
         "Balanced Accuracy": balanced_accuracy_score(y_true, y_pred),
         "Macro F1-score": f1_score(y_true, y_pred, average="macro"),
         "Macro Recall": recall_score(y_true, y_pred, average="macro"),
+        "Shading/Soiling Recall": recall_score(
+            y_true, y_pred, labels=[SHADING_CLASS], average="macro",
+            zero_division=0,
+        ),
     }
 
 
@@ -499,6 +676,9 @@ def compare_classifiers(
     n_repeats=N_REPEATS,
     split_metadata: Optional[pd.DataFrame] = None,
     model_names: Optional[Tuple[str, ...]] = None,
+    hyperparameters="tuned",
+    degradation: Optional[Callable] = None,
+    scenario="",
 ):
     """Retorna texto de resultados de repeated K-Fold, sem imprimir.
 
@@ -510,6 +690,9 @@ def compare_classifiers(
     KNN, Gaussian Naive Bayes e MLP não suportam esse parâmetro.
     expansion, quando fornecida, é aplicada apenas ao treino de cada split.
     model_names permite avaliar um subconjunto dos classificadores.
+    hyperparameters: "tuned" (fixos), "default" ou "search" (nested CV).
+    degradation, quando fornecida, recebe o treino e a validação de cada split.
+    scenario é um texto livre acrescentado ao título do relatório.
     """
     
     X, y = _get_xy(dataset)
@@ -517,7 +700,17 @@ def compare_classifiers(
 
     if expansion is not None and not callable(expansion):
         raise TypeError("expansion deve ser uma função ou None.")
-    model_prototypes = _modelos(class_weight=class_weight)
+    if hyperparameters == "tuned":
+        model_prototypes = _modelos(class_weight=class_weight)
+    elif hyperparameters == "default":
+        model_prototypes = _modelos_default(class_weight=class_weight)
+    elif hyperparameters == "search" and class_weight is None:
+        model_prototypes = _modelos_search()
+    else:
+        raise ValueError(
+            "hyperparameters deve ser 'tuned', 'default' ou 'search' "
+            "('search' não aceita class_weight)."
+        )
     if model_names is not None:
         if not model_names or len(set(model_names)) != len(model_names):
             raise ValueError("model_names deve conter nomes únicos de classificadores.")
@@ -640,11 +833,19 @@ def compare_classifiers(
                 random_state=RANDOM_STATE + split_id,
             )
             X_train, y_train = _get_xy((X_train, y_train))
+        if degradation is not None:
+            X_train, X_val = degradation(
+                X_train,
+                X_val,
+                random_state=RANDOM_STATE + split_id,
+            )
 
         fold_datasets.append((split_id, X_train, X_val, y_train, y_val))
 
+    # Uma expansion criada com partial() tem o nome da função em .func.
+    expansion_function = getattr(expansion, "func", expansion)
     expansion_name = (
-        getattr(expansion, "__name__", type(expansion).__name__)
+        getattr(expansion_function, "__name__", type(expansion).__name__)
         if expansion is not None
         else ("pre-expanded dataset" if not original else "None")
     )
@@ -652,12 +853,16 @@ def compare_classifiers(
         "zeroout_train_expansion": "ZEROOUT",
         "gaussian_noise_expansion": "GAUSSIAN",
         "smote_expansion": "SMOTE",
+        "original_dataset_expansion": "ORIGINAL DATASET",
+        "label_noise_expansion": "WRONG LABELS",
     }.get(expansion_name, expansion_name.upper())
     report_title = "PHOTOVOLTAIC FAULT DETECTION - MODEL ASSESSMENT"
     if expansion is not None:
         report_title += f" - {expansion_title}"
     elif class_weight is not None:
         report_title += " - CLASS WEIGHTS"
+    if scenario:
+        report_title += f" - {scenario}"
     lines = [
         report_title,
         datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -671,6 +876,7 @@ def compare_classifiers(
         f"Repeated splits: {len(splits)} ({k} folds x {n_repeats} repeats)",
         f"Random state: {RANDOM_STATE}",
         f"Class weight: {class_weight}",
+        f"Hyperparameters: {hyperparameters}",
         f"Class labels (confusion matrix order): {labels.tolist()}",
     ]
 
@@ -680,16 +886,19 @@ def compare_classifiers(
         for name, prototype in model_prototypes.items():
             values = {
                 key: [] for key in (
-                    "Accuracy", "Balanced Accuracy", "Macro F1-score", "Macro Recall"
+                    "Accuracy", "Balanced Accuracy", "Macro F1-score", "Macro Recall",
+                    "Shading/Soiling Recall",
                 )
             }
             all_true, all_pred = [], []
             fold_sizes = []
 
-            for _, X_train, X_val, y_train, y_val in fold_datasets:
+            for split_id, X_train, X_val, y_train, y_val in fold_datasets:
                 # O clone evita carregar parâmetros aprendidos de folds anteriores;
                 # StandardScaler dentro do Pipeline só aprende no treino.
                 model = clone(prototype)
+                if hyperparameters == "search":
+                    model.cv.random_state = RANDOM_STATE + split_id
                 model.fit(X_train, y_train)
                 y_pred = model.predict(X_val)
 
@@ -743,6 +952,8 @@ def compare_classifiers(
 def main():
 
     df = pd.read_csv(DATASET_PATH)
+
+    df.columns = [" ".join(column.split()) for column in df.columns]
 
     X = df.iloc[:, :-1]
     y = df.iloc[:, -1]
@@ -820,12 +1031,124 @@ def main():
     print(report_smote, end="")
     OUTPUT_PATH_SMOTE.write_text(report_smote, encoding="utf-8")
 
+    # Hyperparâmetros por omissão: dataset original e as mesmas técnicas.
+    report_default = "\n".join(
+        compare_classifiers(
+            dataset,
+            stratified=True,
+            k=N_FOLDS,
+            n_repeats=N_REPEATS,
+            split_metadata=split_metadata,
+            hyperparameters="default",
+            **technique,
+        )
+        for technique in (
+            {},
+            {"expansion": original_dataset_expansion},
+            {
+                "class_weight": "balanced",
+                "model_names": ("Random Forest", "Logistic Regression"),
+            },
+            {"expansion": zeroout_train_expansion},
+            {"expansion": gaussian_noise_expansion},
+            {"expansion": smote_expansion},
+        )
+    )
+    print(report_default, end="")
+    OUTPUT_PATH_DEFAULT.write_text(report_default, encoding="utf-8")
+
+    # Dados em falta no treino e na validação.
+    report_missing = "\n".join(
+        compare_classifiers(
+            dataset,
+            stratified=True,
+            k=N_FOLDS,
+            n_repeats=N_REPEATS,
+            split_metadata=split_metadata,
+            model_names=("Random Forest", "Logistic Regression"),
+            degradation=partial(missing_data, rate=rate, method=method),
+            scenario=f"MISSING DATA {rate:.0%} - {method}",
+        )
+        for rate in MISSING_RATES
+        for method in IMPUTATION_METHODS
+    )
+    print(report_missing, end="")
+    OUTPUT_PATH_MISSING.write_text(report_missing, encoding="utf-8")
+
+    # Cada sensor perdido na validação, ou retirado antes de um novo treino.
+    report_sensor = "\n".join(
+        compare_classifiers(
+            sensor_dataset,
+            stratified=True,
+            k=N_FOLDS,
+            n_repeats=N_REPEATS,
+            split_metadata=split_metadata,
+            model_names=("Random Forest", "Logistic Regression"),
+            degradation=degradation,
+            scenario=f"SENSOR {scenario} - {feature}",
+        )
+        for feature in X.columns
+        for scenario, sensor_dataset, degradation in (
+            ("LOST", dataset, partial(sensor_failure, feature=feature)),
+            ("REMOVED", (dataset[0].drop(columns=feature), dataset[1]), None),
+        )
+    )
+    print(report_sensor, end="")
+    OUTPUT_PATH_SENSOR.write_text(report_sensor, encoding="utf-8")
+
+    report_physics = compare_classifiers(
+        physics_features(dataset),
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        model_names=("Random Forest", "Logistic Regression"),
+        scenario="PHYSICS FEATURES",
+    )
+    print(report_physics, end="")
+    OUTPUT_PATH_PHYSICS.write_text(report_physics, encoding="utf-8")
+
+    report_label_noise = "\n".join(
+        compare_classifiers(
+            dataset,
+            stratified=True,
+            k=N_FOLDS,
+            n_repeats=N_REPEATS,
+            split_metadata=split_metadata,
+            model_names=("Random Forest", "Logistic Regression"),
+            expansion=partial(label_noise_expansion, rate=rate),
+            scenario=f"{rate:.0%}",
+        )
+        for rate in LABEL_NOISE_RATES
+    )
+    print(report_label_noise, end="")
+    OUTPUT_PATH_LABEL_NOISE.write_text(report_label_noise, encoding="utf-8")
+
+    # Procura de hiperparâmetros em cada split; é o passo mais demorado.
+    report_search = compare_classifiers(
+        dataset,
+        stratified=True,
+        k=N_FOLDS,
+        n_repeats=N_REPEATS,
+        split_metadata=split_metadata,
+        hyperparameters="search",
+        scenario="HYPERPARAMETER SEARCH",
+    )
+    print(report_search, end="")
+    OUTPUT_PATH_SEARCH.write_text(report_search, encoding="utf-8")
+
     whole_report = "\n".join(
         [
             report_class_weights.rstrip(),
             report_zeroout.rstrip(),
             report_gaussian.rstrip(),
             report_smote.rstrip(),
+            report_default.rstrip(),
+            report_missing.rstrip(),
+            report_sensor.rstrip(),
+            report_physics.rstrip(),
+            report_label_noise.rstrip(),
+            report_search.rstrip(),
         ]
     ) + "\n"
     OUTPUT_PATH_WHOLE.write_text(whole_report, encoding="utf-8")
