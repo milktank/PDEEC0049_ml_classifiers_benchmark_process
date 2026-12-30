@@ -1,5 +1,5 @@
 .venv/
 *.log
-kfold_results*.txt
-kfold_splits*.csv
+*results*.txt
+*splits*.csv
 __pycache__/
